@@ -311,22 +311,26 @@
       border-width: 0 2px 2px 0;
     }
 
-    .bezel-tag {
+    .bezel-corner {
       position: absolute;
-      font-family: var(--font-mono);
-      font-size: 8px;
-      font-weight: 700;
-      letter-spacing: 0.12em;
-      color: rgba(200, 255, 0, 0.65);
-      background: #050606;
-      padding: 0 4px;
-      text-transform: uppercase;
+      width: 14px;
+      height: 14px;
+      border-color: var(--volt);
+      border-style: solid;
     }
+    .bezel-corner.tr { top: -1px; right: -1px; border-width: 2px 2px 0 0; }
+    .bezel-corner.bl { bottom: -1px; left: -1px; border-width: 0 0 2px 2px; }
 
-    .bezel-tag.tl { top: -5px; left: 16px; }
-    .bezel-tag.tr { top: -5px; right: 10px; color: rgba(236, 238, 232, 0.5); }
-    .bezel-tag.bl { bottom: -5px; left: 10px; color: rgba(236, 238, 232, 0.45); }
-    .bezel-tag.br { bottom: -5px; right: 16px; }
+    .bezel-bar {
+      position: absolute;
+      left: 50%;
+      width: 64px;
+      height: 3px;
+      transform: translateX(-50%);
+      background: repeating-linear-gradient(90deg, rgba(200, 255, 0, 0.55) 0 6px, transparent 6px 10px);
+    }
+    .bezel-bar.top { top: 3px; }
+    .bezel-bar.bot { bottom: 3px; }
 
     .bezel-ticks {
       position: absolute;
@@ -360,9 +364,8 @@
 
     #xr-viewport.mode-sbs .eye {
       z-index: 2;
-      border-radius: 26px !important;
-      border: 1px solid rgba(200, 255, 0, 0.35);
-      box-shadow: inset 0 0 38px 12px rgba(0, 0, 0, 0.86), 0 0 0 1px rgba(200, 255, 0, 0.14);
+      border-radius: 22px !important;
+      border: 1.5px solid rgba(200, 255, 0, 0.42);
     }
 
     .lens-vignette {
@@ -902,8 +905,17 @@
       <div class="field">
         <label for="res-select">Rendimiento / Resolución de cámara</label>
         <select id="res-select">
-          <option value="480">480p TURBO (recomendado · 30-60 FPS estables)</option>
+          <option value="360">360p ULTRA (recomendado · máximo FPS estable)</option>
+          <option value="480">480p TURBO (balance nitidez / FPS)</option>
           <option value="720">720p HD (más nitidez · más carga GPU)</option>
+        </select>
+      </div>
+
+      <div class="field">
+        <label for="hands-select">Tracking de manos</label>
+        <select id="hands-select">
+          <option value="1">1 Mano (ULTRA FPS · menor carga MediaPipe)</option>
+          <option value="2" selected>2 Manos simultáneas</option>
         </select>
       </div>
 
@@ -939,13 +951,11 @@
     <div id="center-divider"></div>
 
     <div class="eye-slot" id="slot-left">
-      <div class="visor-bezel"><span class="bezel-tag tl">OPTIC_L // 28.93</span><span class="bezel-tag tr">HORIZON_LOCK</span><span class="bezel-tag bl">MARATHON_XR</span><span class="bezel-tag br">SYS_OK</span><span class="bezel-ticks left"></span><span class="bezel-ticks right"></span></div>
+      <div class="visor-bezel"><span class="bezel-corner tr"></span><span class="bezel-corner bl"></span><span class="bezel-ticks left"></span><span class="bezel-ticks right"></span><span class="bezel-bar top"></span><span class="bezel-bar bot"></span></div>
       <div class="eye" id="eye-left">
         <video class="cam-video" id="video-left" autoplay playsinline muted></video>
         <canvas class="hand-canvas" id="hand-canvas-left"></canvas>
-        <div class="scan-grid" id="scan-grid-left"></div>
         <div class="spatial-stage" id="stage-left"></div>
-        <div class="lens-vignette"></div>
         <div class="hud-top">
           <div class="hud-row">
             <div class="hud-pill" id="hud-pill-left">STANDBY</div>
@@ -962,13 +972,11 @@
     </div>
 
     <div class="eye-slot" id="slot-right">
-      <div class="visor-bezel"><span class="bezel-tag tl">OPTIC_R // 28.93</span><span class="bezel-tag tr">HORIZON_LOCK</span><span class="bezel-tag bl">MARATHON_XR</span><span class="bezel-tag br">SYS_OK</span><span class="bezel-ticks left"></span><span class="bezel-ticks right"></span></div>
+      <div class="visor-bezel"><span class="bezel-corner tr"></span><span class="bezel-corner bl"></span><span class="bezel-ticks left"></span><span class="bezel-ticks right"></span><span class="bezel-bar top"></span><span class="bezel-bar bot"></span></div>
       <div class="eye" id="eye-right">
         <video class="cam-video" id="video-right" autoplay playsinline muted></video>
         <canvas class="hand-canvas" id="hand-canvas-right"></canvas>
-        <div class="scan-grid" id="scan-grid-right"></div>
         <div class="spatial-stage" id="stage-right"></div>
-        <div class="lens-vignette"></div>
         <div class="hud-top">
           <div class="hud-row">
             <div class="hud-pill" id="hud-pill-right">STANDBY</div>
@@ -1149,6 +1157,8 @@
       anchorPresetIdx: 0,
       draggingWin: null,
       draggingAnchorId: null,
+      dragEls: [],
+      dragCoordEls: [],
       dragStartYaw: 0,
       dragStartPitch: 0,
       dragStartHeadYaw: 0,
@@ -1204,6 +1214,7 @@
     const geminiKeyInput = document.getElementById("gemini-key-input");
     const pinchModeSelect = document.getElementById("pinch-mode-select");
     const resSelect = document.getElementById("res-select");
+    const handsSelect = document.getElementById("hands-select");
 
     const perfCache = {
       eyeW: 360,
@@ -1221,7 +1232,14 @@
       lastHitPxY: -999,
       lastHoverEls: [],
       mpMs: 0,
-      mpSkipCounter: 0
+      mpSkipCounter: 0,
+      lastMpTime: 0,
+      lastHitTime: 0,
+      lastCurX: -999,
+      lastCurY: -999,
+      lastProjYaw: 9999,
+      lastProjPitch: 9999,
+      lastProjRoll: 9999
     };
 
     function refreshPerfLayoutCache() {
@@ -1996,29 +2014,6 @@
           </div>
         </div>
 
-        <div class="xr-window ${w.draw.visible ? "" : "hidden-win"} ${state.draggingWin === "draw" ? "dragging" : ""}"
-             data-win="draw" data-world-yaw="${w.draw.worldYaw}" data-world-pitch="${w.draw.worldPitch}">
-          <div class="win-header">
-            <span class="win-title">04 // DRAW_GRID</span>
-            <button type="button" class="xr-btn" style="padding:2px 7px;font-size:10px;border-radius:999px;" data-action="toggle-win" data-val="draw">✕</button>
-          </div>
-          <div class="win-body">
-            <canvas class="draw-canvas" id="draw-canvas-${eyeSuffix}" width="200" height="110" data-draw-pad="1"></canvas>
-            <div class="draw-toolbar">
-              <div style="display:flex;gap:5px;">
-                <button type="button" class="xr-btn color-chip" style="background:#C8FF00" data-action="draw-color" data-val="#C8FF00"></button>
-                <button type="button" class="xr-btn color-chip" style="background:#f472b6" data-action="draw-color" data-val="#f472b6"></button>
-                <button type="button" class="xr-btn color-chip" style="background:#facc15" data-action="draw-color" data-val="#facc15"></button>
-                <button type="button" class="xr-btn color-chip" style="background:#ffffff" data-action="draw-color" data-val="#ffffff"></button>
-              </div>
-              <button type="button" class="xr-btn" data-action="draw-clear">Limpiar</button>
-            </div>
-          </div>
-          <div class="win-bottom-bar" data-drag="draw">
-            <span class="drag-pill"></span>
-          </div>
-        </div>
-
         <div class="xr-window gemini-win ${w.gemini.visible ? "" : "hidden-win"} ${state.draggingWin === "gemini" ? "dragging" : ""}"
              data-win="gemini" data-world-yaw="${w.gemini.worldYaw}" data-world-pitch="${w.gemini.worldPitch}">
           <div class="win-header">
@@ -2063,25 +2058,19 @@
       return `
         <button type="button" class="xr-btn dock-btn ${state.isFullscreen ? "active" : ""}" data-action="toggle-fs">⛶ Full</button>
         <button type="button" class="xr-btn dock-btn ${state.mode === "sbs" ? "active" : ""}" data-action="toggle-mode">${state.mode === "sbs" ? "VR" : "Mono"}</button>
-        <button type="button" class="xr-btn dock-btn ${state.scan.active ? "scan-active" : ""}" data-action="toggle-scan">
-          ${state.scan.active ? `📡 ${state.scan.progress}%` : (state.scan.completed ? "✓ 360°" : "📡 Escanear")}
-        </button>
         <button type="button" class="xr-btn dock-btn" data-action="drop-anchor">📌 +Anclar</button>
         <button type="button" class="xr-btn dock-btn" data-action="recenter">◎ Centro</button>
         <button type="button" class="xr-btn dock-btn" data-action="zoom-down">Lente-</button>
         <button type="button" class="xr-btn dock-btn" data-action="zoom-up">Lente+</button>
         <button type="button" class="xr-btn dock-btn" data-action="shift-in">IPD-</button>
         <button type="button" class="xr-btn dock-btn" data-action="shift-out">IPD+</button>
-        <button type="button" class="xr-btn dock-btn ${state.windows.clock.visible ? "active" : ""}" data-action="toggle-win" data-val="clock">Reloj</button>
         <button type="button" class="xr-btn dock-btn ${state.windows.audio.visible ? "active" : ""}" data-action="toggle-win" data-val="audio">Audio</button>
         <button type="button" class="xr-btn dock-btn ${state.windows.notes.visible ? "active" : ""}" data-action="toggle-win" data-val="notes">Notas</button>
-        <button type="button" class="xr-btn dock-btn ${state.windows.draw.visible ? "active" : ""}" data-action="toggle-win" data-val="draw">Pizarra</button>
         <button type="button" class="xr-btn dock-btn ${state.windows.gemini.visible ? "active" : ""}" data-action="toggle-win" data-val="gemini">✨ Gemini</button>
         <button type="button" class="xr-btn dock-btn" data-action="cycle-pinch">Pinch:${state.pinchMode === "classic" ? "Clás" : (state.pinchMode === "balanced" ? "Bal" : "Est")}</button>
         <button type="button" class="xr-btn dock-btn ${state.handMenuEnabled ? "active" : ""}" data-action="toggle-hand-menu">◎ Menú</button>
         <button type="button" class="xr-btn dock-btn ${state.showSkeleton ? "active" : ""}" data-action="toggle-skel">🦴 Esq</button>
         <button type="button" class="xr-btn dock-btn ${state.showDebug ? "active" : ""}" data-action="toggle-debug">Debug</button>
-        <button type="button" class="xr-btn dock-btn ${state.isRecording ? "rec-active" : ""}" data-action="toggle-rec">${state.isRecording ? "⏹ Rec" : "● Rec"}</button>
         <button type="button" class="xr-btn dock-btn" data-action="exit">✕</button>
       `;
     }
@@ -2321,8 +2310,17 @@
         } else if (absReceived) {
           return;
         }
-
         state.gyro.active = true;
+        state.gyro._rawA = ev.alpha || 0;
+        state.gyro._rawB = ev.beta || 0;
+        state.gyro._rawG = ev.gamma || 0;
+        state.gyro._dirty = true;
+      };
+
+      window._stepGyroFrame = () => {
+        if (!state.gyro._dirty) return;
+        state.gyro._dirty = false;
+        const ev = { alpha: state.gyro._rawA, beta: state.gyro._rawB, gamma: state.gyro._rawG };
         const a = (ev.alpha || 0) * DEG;
         const b = (ev.beta || 0) * DEG;
         const g = (ev.gamma || 0) * DEG;
@@ -2423,6 +2421,16 @@
       const depthPx = state.optics.uiDepthPx;
       const relYaw = state.gyro.relYaw;
       const relPitch = state.gyro.relPitch;
+      const relRoll = state.gyro.relRoll || 0;
+      if (!force && !state.draggingWin && !state.draggingAnchorId &&
+          Math.abs(relYaw - perfCache.lastProjYaw) < 0.08 &&
+          Math.abs(relPitch - perfCache.lastProjPitch) < 0.08 &&
+          Math.abs(relRoll - perfCache.lastProjRoll) < 0.15) {
+        return;
+      }
+      perfCache.lastProjYaw = relYaw;
+      perfCache.lastProjPitch = relPitch;
+      perfCache.lastProjRoll = relRoll;
 
       const eyeSets = isSbs
         ? [{ els: perfCache.worldElsLeft, stereoSign: 1 }, { els: perfCache.worldElsRight, stereoSign: -1 }]
@@ -2577,27 +2585,29 @@
           if (state.draggingWin) {
             state.windows[state.draggingWin].worldYaw = newYaw;
             state.windows[state.draggingWin].worldPitch = newPitch;
-            document.querySelectorAll(`.xr-window[data-win="${state.draggingWin}"]`).forEach((el) => {
+            for (let i = 0; i < state.dragEls.length; i++) {
+              const el = state.dragEls[i];
               el.dataset.worldYaw = newYaw;
               el.dataset.worldPitch = newPitch;
-              el.classList.add("dragging");
-            });
+            }
           } else if (state.draggingAnchorId) {
             const anc = state.anchors.find((a) => String(a.id) === String(state.draggingAnchorId));
             if (anc) {
               anc.worldYaw = Math.round(newYaw);
               anc.worldPitch = Math.round(newPitch);
-              document.querySelectorAll(`.xr-anchor-obj[data-anchor-id="${anc.id}"]`).forEach((el) => {
-                el.dataset.worldYaw = anc.worldYaw;
-                el.dataset.worldPitch = anc.worldPitch;
-                el.classList.add("dragging");
-                const coordEl = el.querySelector(".anchor-coords");
-                if (coordEl) coordEl.textContent = `${anc.worldYaw}° · ${anc.worldPitch}°`;
-              });
+              for (let i = 0; i < state.dragEls.length; i++) {
+                state.dragEls[i].dataset.worldYaw = anc.worldYaw;
+                state.dragEls[i].dataset.worldPitch = anc.worldPitch;
+              }
+              for (let i = 0; i < state.dragCoordEls.length; i++) {
+                state.dragCoordEls[i].textContent = `${anc.worldYaw}° · ${anc.worldPitch}°`;
+              }
             }
           }
         } else {
-          document.querySelectorAll(".dragging").forEach((el) => el.classList.remove("dragging"));
+          for (let i = 0; i < state.dragEls.length; i++) state.dragEls[i].classList.remove("dragging");
+          state.dragEls = [];
+          state.dragCoordEls = [];
           state.draggingWin = null;
           state.draggingAnchorId = null;
         }
@@ -2605,10 +2615,13 @@
         return;
       }
 
-      const moved = Math.abs(px - perfCache.lastHitPxX) > 2.5 || Math.abs(py - perfCache.lastHitPxY) > 2.5;
-      if (!moved && state.isPinching === wasPinching && !state.draw.currentStroke) {
+      const hitNow = performance.now();
+      const pinchChanged = state.isPinching !== wasPinching;
+      const moved = Math.abs(px - perfCache.lastHitPxX) > 3.5 || Math.abs(py - perfCache.lastHitPxY) > 3.5;
+      if (!pinchChanged && (!moved || (hitNow - perfCache.lastHitTime < 45))) {
         return;
       }
+      perfCache.lastHitTime = hitNow;
       perfCache.lastHitPxX = px;
       perfCache.lastHitPxY = py;
       const el = document.elementFromPoint(px, py);
@@ -2642,6 +2655,8 @@
         setHoverEls(document.querySelectorAll(`[data-drag="${winKey}"]`));
         if (state.isPinching && !wasPinching) {
           state.draggingWin = winKey;
+          state.dragEls = Array.from(document.querySelectorAll(`.xr-window[data-win="${winKey}"]`));
+          state.dragEls.forEach((el) => el.classList.add("dragging"));
           state.dragStartYaw = state.windows[winKey].worldYaw;
           state.dragStartPitch = state.windows[winKey].worldPitch;
           state.dragStartHeadYaw = state.gyro.relYaw;
@@ -2661,6 +2676,9 @@
           const anc = state.anchors.find((a) => String(a.id) === String(ancId));
           if (anc) {
             state.draggingAnchorId = anc.id;
+            state.dragEls = Array.from(document.querySelectorAll(`.xr-anchor-obj[data-anchor-id="${anc.id}"]`));
+            state.dragCoordEls = state.dragEls.map((el) => el.querySelector(".anchor-coords")).filter(Boolean);
+            state.dragEls.forEach((el) => el.classList.add("dragging"));
             state.dragStartYaw = anc.worldYaw;
             state.dragStartPitch = anc.worldPitch;
             state.dragStartHeadYaw = state.gyro.relYaw;
@@ -2874,7 +2892,7 @@
       { finger: 0, fingerName: "PULGAR",  short: "01", label: "CENTRO",  win: "__recenter__" },
       { finger: 1, fingerName: "ÍNDICE",  short: "02", label: "AUDIO",   win: "audio"  },
       { finger: 2, fingerName: "MEDIO",   short: "03", label: "NOTAS",   win: "notes"  },
-      { finger: 3, fingerName: "ANULAR",  short: "04", label: "PIZARRA", win: "draw"   },
+      { finger: 3, fingerName: "ANULAR",  short: "04", label: "+ANCLAR", win: "__anchor__" },
       { finger: 4, fingerName: "MEÑIQUE", short: "05", label: "GEMINI",  win: "gemini" }
     ];
     const FIST_ACTIVATE_MS = 350;
@@ -3072,7 +3090,13 @@
               hm.dwellProgress = Math.min(1, (now - hm.dwellStartMs) / FINGER_DWELL_MS);
               if (hm.dwellProgress >= 1) {
                 const app = HAND_MENU_APPS[hm.activeFinger];
-                if (app && app.win === "__recenter__") {
+                if (app && app.win === "__anchor__") {
+                  triggerAction("drop-anchor", "", "");
+                  hm.lastTriggerLabel = "04 ANCLA FIJADA";
+                  hm.lastTriggerUntil = now + 1100;
+                  setHudText("✓ 04 ANCLA FIJADA");
+                  playRadialBeep(820, 0.09);
+                } else if (app && app.win === "__recenter__") {
                   triggerAction("recenter", "", "");
                   hm.lastTriggerLabel = "01 CENTRO 360°";
                   hm.lastTriggerUntil = now + 1100;
@@ -3292,14 +3316,18 @@
         for (let i = 0; i < perfCache.clockEls.length; i++) perfCache.clockEls[i].textContent = t;
       }
 
-      updateRoomScan();
+      if (window._stepGyroFrame) window._stepGyroFrame();
       projectWorldElements(false);
 
       if (handLandmarker && videoLeft.readyState >= 2 && videoLeft.currentTime !== lastVideoTime) {
         lastVideoTime = videoLeft.currentTime;
-        if (perfCache.mpMs > 24 && (++perfCache.mpSkipCounter % 2 === 1)) {
+        const mpInterval = (state.isPinching || state.draggingWin || state.draggingAnchorId || state.handMenu.open) ? 32 : 48;
+        if ((now - perfCache.lastMpTime) < mpInterval) {
+          processPointerInteraction();
+        } else if (perfCache.mpMs > 28 && (++perfCache.mpSkipCounter % 2 === 1)) {
           processPointerInteraction();
         } else {
+          perfCache.lastMpTime = now;
           const tMp0 = performance.now();
           const result = handLandmarker.detectForVideo(videoLeft, now);
           perfCache.mpMs = perfCache.mpMs * 0.7 + (performance.now() - tMp0) * 0.3;
@@ -3458,7 +3486,6 @@
       }
 
       updateDebugOverlay();
-      if (state.isRecording) drawDiagnosticCompositeFrame();
 
       requestAnimationFrame(xrLoop);
     }
@@ -3475,7 +3502,7 @@
             delegate: "GPU"
           },
           runningMode: "VIDEO",
-          numHands: 2,
+          numHands: (handsSelect && handsSelect.value === '1') ? 1 : 2,
           minHandDetectionConfidence: 0.55,
           minHandPresenceConfidence: 0.55,
           minTrackingConfidence: 0.55
@@ -3487,7 +3514,7 @@
             delegate: "CPU"
           },
           runningMode: "VIDEO",
-          numHands: 2
+          numHands: (handsSelect && handsSelect.value === '1') ? 1 : 2
         });
       }
     }
@@ -3507,10 +3534,12 @@
 
       try {
         const camVal = cameraSelect.value;
-        const resMode = resSelect ? resSelect.value : "480";
+        const resMode = resSelect ? resSelect.value : "360";
         let videoConstraints = resMode === "720"
           ? { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30, max: 30 } }
-          : { width: { ideal: 640, max: 960 }, height: { ideal: 480, max: 540 }, frameRate: { ideal: 30, max: 30 } };
+          : (resMode === "480"
+            ? { width: { ideal: 640, max: 854 }, height: { ideal: 480, max: 480 }, frameRate: { ideal: 30, max: 30 } }
+            : { width: { ideal: 480, max: 640 }, height: { ideal: 360, max: 360 }, frameRate: { ideal: 30, max: 30 } });
         if (camVal === "environment" || camVal === "user") {
           videoConstraints.facingMode = { ideal: camVal };
           state.mirror = camVal === "user";
