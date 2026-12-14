@@ -272,80 +272,20 @@
       display: flex;
       align-items: center;
       justify-content: center;
-      background-color: #050606;
-      background-image:
-        linear-gradient(rgba(200, 255, 0, 0.045) 1px, transparent 1px),
-        linear-gradient(90deg, rgba(200, 255, 0, 0.045) 1px, transparent 1px);
-      background-size: 18px 18px;
+      background: #040605;
       overflow: hidden;
     }
 
-    /* Cybernetic Visor Frame living strictly in the outer bezel (never crops the lens) */
+    /* Full-bleed static PCB Cybernetic Circuit Traces around the lens safe zone (0ms FPS cost) */
     .visor-bezel {
       position: absolute;
-      inset: 5px;
+      inset: 0;
+      width: 100%;
+      height: 100%;
       pointer-events: none;
       z-index: 1;
-      border: 1px solid rgba(200, 255, 0, 0.22);
+      display: block;
     }
-
-    .visor-bezel::before,
-    .visor-bezel::after {
-      content: "";
-      position: absolute;
-      width: 14px;
-      height: 14px;
-      border-color: var(--volt);
-      border-style: solid;
-    }
-
-    .visor-bezel::before {
-      top: -1px;
-      left: -1px;
-      border-width: 2px 0 0 2px;
-    }
-
-    .visor-bezel::after {
-      bottom: -1px;
-      right: -1px;
-      border-width: 0 2px 2px 0;
-    }
-
-    .bezel-corner {
-      position: absolute;
-      width: 14px;
-      height: 14px;
-      border-color: var(--volt);
-      border-style: solid;
-    }
-    .bezel-corner.tr { top: -1px; right: -1px; border-width: 2px 2px 0 0; }
-    .bezel-corner.bl { bottom: -1px; left: -1px; border-width: 0 0 2px 2px; }
-
-    .bezel-bar {
-      position: absolute;
-      left: 50%;
-      width: 64px;
-      height: 3px;
-      transform: translateX(-50%);
-      background: repeating-linear-gradient(90deg, rgba(200, 255, 0, 0.55) 0 6px, transparent 6px 10px);
-    }
-    .bezel-bar.top { top: 3px; }
-    .bezel-bar.bot { bottom: 3px; }
-
-    .bezel-ticks {
-      position: absolute;
-      top: 50%;
-      width: 5px;
-      height: 54px;
-      transform: translateY(-50%);
-      background: repeating-linear-gradient(
-        180deg,
-        rgba(200, 255, 0, 0.55) 0 2px,
-        transparent 2px 6px
-      );
-    }
-    .bezel-ticks.left { left: 2px; }
-    .bezel-ticks.right { right: 2px; }
 
     #xr-viewport.mode-mono .visor-bezel { display: none; }
 
@@ -364,8 +304,10 @@
 
     #xr-viewport.mode-sbs .eye {
       z-index: 2;
-      border-radius: 22px !important;
-      border: 1.5px solid rgba(200, 255, 0, 0.42);
+      border-radius: 24px !important;
+      border: 2px solid rgba(200, 255, 0, 0.78);
+      outline: 1px solid rgba(200, 255, 0, 0.28);
+      outline-offset: 4px;
     }
 
     .lens-vignette {
@@ -951,7 +893,7 @@
     <div id="center-divider"></div>
 
     <div class="eye-slot" id="slot-left">
-      <div class="visor-bezel"><span class="bezel-corner tr"></span><span class="bezel-corner bl"></span><span class="bezel-ticks left"></span><span class="bezel-ticks right"></span><span class="bezel-bar top"></span><span class="bezel-bar bot"></span></div>
+      <svg class="visor-bezel" viewBox="0 0 400 400" preserveAspectRatio="none" aria-hidden="true"><g fill="none" stroke="#C8FF00" stroke-linecap="square" stroke-linejoin="miter"><g stroke-width="1.2" opacity="0.52"><path d="M0 34 H58 L76 52 H125"/><circle cx="127" cy="52" r="2.6" fill="#050606"/><path d="M0 54 H44 L66 76 H112"/><circle cx="114" cy="76" r="2.2" fill="#C8FF00"/><path d="M0 86 H88 L104 102 H130"/><circle cx="132" cy="102" r="2.6" fill="#050606"/><path d="M0 118 H52 L68 134 H116"/><circle cx="118" cy="134" r="2.2" fill="#C8FF00"/><path d="M0 156 H74 L88 170 H126"/><circle cx="128" cy="170" r="2.6" fill="#050606"/><path d="M0 184 H110"/><circle cx="112" cy="184" r="2.6" fill="#050606"/><path d="M0 216 H110"/><circle cx="112" cy="216" r="2.6" fill="#050606"/><path d="M0 244 H74 L88 230 H126"/><circle cx="128" cy="230" r="2.6" fill="#050606"/><path d="M0 282 H52 L68 266 H116"/><circle cx="118" cy="266" r="2.2" fill="#C8FF00"/><path d="M0 314 H88 L104 298 H130"/><circle cx="132" cy="298" r="2.6" fill="#050606"/><path d="M0 346 H44 L66 324 H112"/><circle cx="114" cy="324" r="2.2" fill="#C8FF00"/><path d="M0 366 H58 L76 348 H125"/><circle cx="127" cy="348" r="2.6" fill="#050606"/></g><g stroke-width="0.9" opacity="0.24"><path d="M0 20 H92 L114 42"/><circle cx="116" cy="44" r="2"/><path d="M0 70 H36 L58 92 H96"/><circle cx="98" cy="92" r="2"/><path d="M0 138 H40 L60 158 H96"/><circle cx="98" cy="158" r="2"/><path d="M0 200 H92"/><circle cx="94" cy="200" r="2"/><path d="M0 262 H40 L60 242 H96"/><circle cx="98" cy="242" r="2"/><path d="M0 330 H36 L58 308 H96"/><circle cx="98" cy="308" r="2"/><path d="M0 380 H92 L114 358"/><circle cx="116" cy="356" r="2"/></g><g stroke-width="1.2" opacity="0.52"><path d="M400 34 H342 L324 52 H275"/><circle cx="273" cy="52" r="2.6" fill="#050606"/><path d="M400 54 H356 L334 76 H288"/><circle cx="286" cy="76" r="2.2" fill="#C8FF00"/><path d="M400 86 H312 L296 102 H270"/><circle cx="268" cy="102" r="2.6" fill="#050606"/><path d="M400 118 H348 L332 134 H284"/><circle cx="282" cy="134" r="2.2" fill="#C8FF00"/><path d="M400 156 H326 L312 170 H274"/><circle cx="272" cy="170" r="2.6" fill="#050606"/><path d="M400 184 H290"/><circle cx="288" cy="184" r="2.6" fill="#050606"/><path d="M400 216 H290"/><circle cx="288" cy="216" r="2.6" fill="#050606"/><path d="M400 244 H326 L312 230 H274"/><circle cx="272" cy="230" r="2.6" fill="#050606"/><path d="M400 282 H348 L332 266 H284"/><circle cx="282" cy="266" r="2.2" fill="#C8FF00"/><path d="M400 314 H312 L296 298 H270"/><circle cx="268" cy="298" r="2.6" fill="#050606"/><path d="M400 346 H356 L334 324 H288"/><circle cx="286" cy="324" r="2.2" fill="#C8FF00"/><path d="M400 366 H342 L324 348 H275"/><circle cx="273" cy="348" r="2.6" fill="#050606"/></g><g stroke-width="0.9" opacity="0.24"><path d="M400 20 H308 L286 42"/><circle cx="284" cy="44" r="2"/><path d="M400 70 H364 L342 92 H304"/><circle cx="302" cy="92" r="2"/><path d="M400 138 H360 L340 158 H304"/><circle cx="302" cy="158" r="2"/><path d="M400 200 H308"/><circle cx="306" cy="200" r="2"/><path d="M400 262 H360 L340 242 H304"/><circle cx="302" cy="242" r="2"/><path d="M400 330 H364 L342 308 H304"/><circle cx="302" cy="308" r="2"/><path d="M400 380 H308 L286 358"/><circle cx="284" cy="356" r="2"/></g><g stroke-width="1.1" opacity="0.42"><path d="M148 0 V24 L162 38 V58"/><circle cx="162" cy="60" r="2.2" fill="#C8FF00"/><path d="M184 0 V46"/><circle cx="184" cy="48" r="2.4" fill="#050606"/><path d="M216 0 V46"/><circle cx="216" cy="48" r="2.4" fill="#050606"/><path d="M252 0 V24 L238 38 V58"/><circle cx="238" cy="60" r="2.2" fill="#C8FF00"/><path d="M148 400 V376 L162 362 V342"/><circle cx="162" cy="340" r="2.2" fill="#C8FF00"/><path d="M184 400 V354"/><circle cx="184" cy="352" r="2.4" fill="#050606"/><path d="M216 400 V354"/><circle cx="216" cy="352" r="2.4" fill="#050606"/><path d="M252 400 V376 L238 362 V342"/><circle cx="238" cy="340" r="2.2" fill="#C8FF00"/></g><g stroke-width="2" opacity="0.72"><path d="M6 22 V6 H22"/><path d="M378 6 H394 V22"/><path d="M6 378 V394 H22"/><path d="M378 394 H394 V378"/></g></g></svg>
       <div class="eye" id="eye-left">
         <video class="cam-video" id="video-left" autoplay playsinline muted></video>
         <canvas class="hand-canvas" id="hand-canvas-left"></canvas>
@@ -972,7 +914,7 @@
     </div>
 
     <div class="eye-slot" id="slot-right">
-      <div class="visor-bezel"><span class="bezel-corner tr"></span><span class="bezel-corner bl"></span><span class="bezel-ticks left"></span><span class="bezel-ticks right"></span><span class="bezel-bar top"></span><span class="bezel-bar bot"></span></div>
+      <svg class="visor-bezel" viewBox="0 0 400 400" preserveAspectRatio="none" aria-hidden="true"><g fill="none" stroke="#C8FF00" stroke-linecap="square" stroke-linejoin="miter"><g stroke-width="1.2" opacity="0.52"><path d="M0 34 H58 L76 52 H125"/><circle cx="127" cy="52" r="2.6" fill="#050606"/><path d="M0 54 H44 L66 76 H112"/><circle cx="114" cy="76" r="2.2" fill="#C8FF00"/><path d="M0 86 H88 L104 102 H130"/><circle cx="132" cy="102" r="2.6" fill="#050606"/><path d="M0 118 H52 L68 134 H116"/><circle cx="118" cy="134" r="2.2" fill="#C8FF00"/><path d="M0 156 H74 L88 170 H126"/><circle cx="128" cy="170" r="2.6" fill="#050606"/><path d="M0 184 H110"/><circle cx="112" cy="184" r="2.6" fill="#050606"/><path d="M0 216 H110"/><circle cx="112" cy="216" r="2.6" fill="#050606"/><path d="M0 244 H74 L88 230 H126"/><circle cx="128" cy="230" r="2.6" fill="#050606"/><path d="M0 282 H52 L68 266 H116"/><circle cx="118" cy="266" r="2.2" fill="#C8FF00"/><path d="M0 314 H88 L104 298 H130"/><circle cx="132" cy="298" r="2.6" fill="#050606"/><path d="M0 346 H44 L66 324 H112"/><circle cx="114" cy="324" r="2.2" fill="#C8FF00"/><path d="M0 366 H58 L76 348 H125"/><circle cx="127" cy="348" r="2.6" fill="#050606"/></g><g stroke-width="0.9" opacity="0.24"><path d="M0 20 H92 L114 42"/><circle cx="116" cy="44" r="2"/><path d="M0 70 H36 L58 92 H96"/><circle cx="98" cy="92" r="2"/><path d="M0 138 H40 L60 158 H96"/><circle cx="98" cy="158" r="2"/><path d="M0 200 H92"/><circle cx="94" cy="200" r="2"/><path d="M0 262 H40 L60 242 H96"/><circle cx="98" cy="242" r="2"/><path d="M0 330 H36 L58 308 H96"/><circle cx="98" cy="308" r="2"/><path d="M0 380 H92 L114 358"/><circle cx="116" cy="356" r="2"/></g><g stroke-width="1.2" opacity="0.52"><path d="M400 34 H342 L324 52 H275"/><circle cx="273" cy="52" r="2.6" fill="#050606"/><path d="M400 54 H356 L334 76 H288"/><circle cx="286" cy="76" r="2.2" fill="#C8FF00"/><path d="M400 86 H312 L296 102 H270"/><circle cx="268" cy="102" r="2.6" fill="#050606"/><path d="M400 118 H348 L332 134 H284"/><circle cx="282" cy="134" r="2.2" fill="#C8FF00"/><path d="M400 156 H326 L312 170 H274"/><circle cx="272" cy="170" r="2.6" fill="#050606"/><path d="M400 184 H290"/><circle cx="288" cy="184" r="2.6" fill="#050606"/><path d="M400 216 H290"/><circle cx="288" cy="216" r="2.6" fill="#050606"/><path d="M400 244 H326 L312 230 H274"/><circle cx="272" cy="230" r="2.6" fill="#050606"/><path d="M400 282 H348 L332 266 H284"/><circle cx="282" cy="266" r="2.2" fill="#C8FF00"/><path d="M400 314 H312 L296 298 H270"/><circle cx="268" cy="298" r="2.6" fill="#050606"/><path d="M400 346 H356 L334 324 H288"/><circle cx="286" cy="324" r="2.2" fill="#C8FF00"/><path d="M400 366 H342 L324 348 H275"/><circle cx="273" cy="348" r="2.6" fill="#050606"/></g><g stroke-width="0.9" opacity="0.24"><path d="M400 20 H308 L286 42"/><circle cx="284" cy="44" r="2"/><path d="M400 70 H364 L342 92 H304"/><circle cx="302" cy="92" r="2"/><path d="M400 138 H360 L340 158 H304"/><circle cx="302" cy="158" r="2"/><path d="M400 200 H308"/><circle cx="306" cy="200" r="2"/><path d="M400 262 H360 L340 242 H304"/><circle cx="302" cy="242" r="2"/><path d="M400 330 H364 L342 308 H304"/><circle cx="302" cy="308" r="2"/><path d="M400 380 H308 L286 358"/><circle cx="284" cy="356" r="2"/></g><g stroke-width="1.1" opacity="0.42"><path d="M148 0 V24 L162 38 V58"/><circle cx="162" cy="60" r="2.2" fill="#C8FF00"/><path d="M184 0 V46"/><circle cx="184" cy="48" r="2.4" fill="#050606"/><path d="M216 0 V46"/><circle cx="216" cy="48" r="2.4" fill="#050606"/><path d="M252 0 V24 L238 38 V58"/><circle cx="238" cy="60" r="2.2" fill="#C8FF00"/><path d="M148 400 V376 L162 362 V342"/><circle cx="162" cy="340" r="2.2" fill="#C8FF00"/><path d="M184 400 V354"/><circle cx="184" cy="352" r="2.4" fill="#050606"/><path d="M216 400 V354"/><circle cx="216" cy="352" r="2.4" fill="#050606"/><path d="M252 400 V376 L238 362 V342"/><circle cx="238" cy="340" r="2.2" fill="#C8FF00"/></g><g stroke-width="2" opacity="0.72"><path d="M6 22 V6 H22"/><path d="M378 6 H394 V22"/><path d="M6 378 V394 H22"/><path d="M378 394 H394 V378"/></g></g></svg>
       <div class="eye" id="eye-right">
         <video class="cam-video" id="video-right" autoplay playsinline muted></video>
         <canvas class="hand-canvas" id="hand-canvas-right"></canvas>
