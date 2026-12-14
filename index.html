@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#000000" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <title>VISION-XR // PUBLIC ACCESS TERMINAL v5.1 TURBO</title>
+  <title>VISION-XR // PUBLIC ACCESS TERMINAL v7.1</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=JetBrains+Mono:wght@400;600;700&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet" />
@@ -704,6 +704,25 @@
       border-style: dashed !important;
     }
 
+    .xr-cursor.hover-btn {
+      width: 22px;
+      height: 22px;
+      margin-left: -11px;
+      margin-top: -11px;
+      border-color: #ffffff;
+      box-shadow: 0 0 10px rgba(200, 255, 0, 0.85);
+    }
+
+    .xr-cursor.tapping {
+      width: 14px !important;
+      height: 14px !important;
+      margin-left: -7px !important;
+      margin-top: -7px !important;
+      background: #ffffff !important;
+      border-color: var(--volt) !important;
+      box-shadow: 0 0 14px #C8FF00 !important;
+    }
+
     .radar-bar {
       position: relative;
       width: 168px;
@@ -1002,6 +1021,17 @@
       handPrevPalmX: 0,
       handPrevPalmY: 0,
       handIntentFrames: 0,
+      indexTap: {
+        prevZ: null,
+        prevCurl: null,
+        prevPxX: 0,
+        prevPxY: 0,
+        lastClickAt: 0,
+        hoverKey: "",
+        hoverSince: 0,
+        flashUntil: 0,
+        tapImpulse: false
+      },
       handMenuEnabled: true,
       handMenu: {
         open: false,
@@ -1984,7 +2014,7 @@
              data-win="clock" data-world-yaw="${w.clock.worldYaw}" data-world-pitch="${w.clock.worldPitch}">
           <div class="win-header">
             <span class="win-title">01 // SYS_CLOCK</span>
-            <button type="button" class="xr-btn" style="padding:2px 7px;font-size:10px;border-radius:999px;" data-action="toggle-win" data-val="clock">✕</button>
+            <button type="button" class="xr-btn" style="padding:4px 10px;min-width:28px;min-height:24px;font-size:11px;border-radius:999px;" data-action="toggle-win" data-val="clock">✕</button>
           </div>
           <div class="win-body">
             <div class="clock-time" data-clock-time>${timeStr}</div>
@@ -2004,7 +2034,7 @@
              data-win="audio" data-world-yaw="${w.audio.worldYaw}" data-world-pitch="${w.audio.worldPitch}">
           <div class="win-header">
             <span class="win-title">02 // AUDIO_BUS</span>
-            <button type="button" class="xr-btn" style="padding:2px 7px;font-size:10px;border-radius:999px;" data-action="toggle-win" data-val="audio">✕</button>
+            <button type="button" class="xr-btn" style="padding:4px 10px;min-width:28px;min-height:24px;font-size:11px;border-radius:999px;" data-action="toggle-win" data-val="audio">✕</button>
           </div>
           <div class="win-body">
             <div class="audio-track">${track.name}</div>
@@ -2025,7 +2055,7 @@
              data-win="notes" data-world-yaw="${w.notes.worldYaw}" data-world-pitch="${w.notes.worldPitch}">
           <div class="win-header">
             <span class="win-title">03 // LOG_NOTES</span>
-            <button type="button" class="xr-btn" style="padding:2px 7px;font-size:10px;border-radius:999px;" data-action="toggle-win" data-val="notes">✕</button>
+            <button type="button" class="xr-btn" style="padding:4px 10px;min-width:28px;min-height:24px;font-size:11px;border-radius:999px;" data-action="toggle-win" data-val="notes">✕</button>
           </div>
           <div class="win-body">
             <div class="notes-list">${notesHtml}</div>
@@ -2040,7 +2070,7 @@
              data-win="gemini" data-world-yaw="${w.gemini.worldYaw}" data-world-pitch="${w.gemini.worldPitch}">
           <div class="win-header">
             <span class="win-title">05 // GEMINI_AI</span>
-            <button type="button" class="xr-btn" style="padding:2px 7px;font-size:10px;border-radius:999px;" data-action="toggle-win" data-val="gemini">✕</button>
+            <button type="button" class="xr-btn" style="padding:4px 10px;min-width:28px;min-height:24px;font-size:11px;border-radius:999px;" data-action="toggle-win" data-val="gemini">✕</button>
           </div>
           <div class="win-body">
             <div class="gemini-chat" id="gemini-chat-${eyeSuffix}">
@@ -2589,14 +2619,17 @@
       const cY = Math.round(state.smoothPxY);
       cursorLeft.style.transform = `translate3d(${cX}px, ${cY}px, 0)`;
       const standby = state.handDetected && !state.handIntentActive;
+      const isTappingFlash = performance.now() < state.indexTap.flashUntil;
       cursorLeft.classList.toggle("visible", state.handDetected);
       cursorLeft.classList.toggle("standby", standby);
       cursorLeft.classList.toggle("pinching", state.isPinching && !standby);
+      cursorLeft.classList.toggle("tapping", isTappingFlash);
       if (state.mode === "sbs") {
         cursorRight.style.transform = `translate3d(${cX}px, ${cY}px, 0)`;
         cursorRight.classList.toggle("visible", state.handDetected);
         cursorRight.classList.toggle("standby", standby);
         cursorRight.classList.toggle("pinching", state.isPinching && !standby);
+        cursorRight.classList.toggle("tapping", isTappingFlash);
       }
       const showSec = state.secHandVisible && !state.handMenu.open;
       const sX = Math.round(state.secPxX);
@@ -2686,8 +2719,9 @@
 
       const hitNow = performance.now();
       const pinchChanged = state.isPinching !== wasPinching;
+      const tapPending = state.indexTap.tapImpulse || (state.indexTap.hoverKey !== "" && hitNow - perfCache.lastHitTime >= 45);
       const moved = Math.abs(px - perfCache.lastHitPxX) > 3.5 || Math.abs(py - perfCache.lastHitPxY) > 3.5;
-      if (!pinchChanged && (!moved || (hitNow - perfCache.lastHitTime < 45))) {
+      if (!pinchChanged && !tapPending && (!moved || (hitNow - perfCache.lastHitTime < 45))) {
         return;
       }
       perfCache.lastHitTime = hitNow;
@@ -2782,14 +2816,32 @@
       }
 
       const actionBtn = el && el.closest("[data-action]");
+      cursorLeft.classList.toggle("hover-btn", Boolean(actionBtn));
+      if (state.mode === "sbs") cursorRight.classList.toggle("hover-btn", Boolean(actionBtn));
       if (actionBtn) {
         const act = actionBtn.dataset.action;
         const val = actionBtn.dataset.val || "";
         const id = actionBtn.dataset.id || "";
+        const btnKey = `${act}|${val}|${id}`;
         highlightMatchingButtons(act, val, id);
-        if (state.isPinching && !wasPinching) {
+        const tapSt = state.indexTap;
+        if (tapSt.hoverKey !== btnKey) {
+          tapSt.hoverKey = btnKey;
+          tapSt.hoverSince = hitNow;
+        }
+        const pinchClick = state.isPinching && !wasPinching;
+        const canTap = !state.isPinching && state.handIntentActive && (hitNow - tapSt.lastClickAt > 520);
+        const fingerClick = canTap && (tapSt.tapImpulse || (hitNow - tapSt.hoverSince >= 380));
+        if (pinchClick || fingerClick) {
+          tapSt.lastClickAt = hitNow;
+          tapSt.flashUntil = hitNow + 180;
+          tapSt.hoverKey = "";
+          tapSt.tapImpulse = false;
+          playRadialBeep(act === "toggle-win" || act === "del-spawn" ? 560 : 860, 0.045);
           triggerAction(act, val, id);
         }
+      } else {
+        state.indexTap.hoverKey = "";
       }
 
       wasPinching = state.isPinching;
@@ -2816,21 +2868,13 @@
         ctx.stroke();
       });
 
-      const nearPinch = !state.isPinching && state.pinchRatio3D < PINCH_RATIO_END;
-      ctx.strokeStyle = state.isPinching ? "#FFFFFF" : (nearPinch ? "#C8FF00" : "rgba(200, 255, 0, 0.55)");
-      ctx.lineWidth = state.isPinching ? 3.2 : (nearPinch ? 2.2 : 1.5);
-      ctx.setLineDash([4, 4]);
-      ctx.beginPath();
-      ctx.moveTo(pts[4].x, pts[4].y);
-      ctx.lineTo(pts[8].x, pts[8].y);
-      ctx.stroke();
-      ctx.setLineDash([]);
-
+      // v7.1: Sin línea de pinch entre pulgar e índice; foco limpio en la punta del índice (lm[8])
       pts.forEach((p, idx) => {
-        const isPinchTip = idx === 4 || idx === 8;
-        ctx.fillStyle = isPinchTip ? (state.isPinching ? "#FFFFFF" : "#C8FF00") : "#C8FF00";
+        const isIndexTip = idx === 8;
+        const isThumbPinch = idx === 4 && state.isPinching;
+        ctx.fillStyle = (isIndexTip || isThumbPinch) ? (state.isPinching ? "#FFFFFF" : "#C8FF00") : "rgba(200, 255, 0, 0.78)";
         ctx.beginPath();
-        ctx.arc(p.x, p.y, isPinchTip ? 5.5 : 3, 0, Math.PI * 2);
+        ctx.arc(p.x, p.y, isIndexTip ? 5.5 : (isThumbPinch ? 4.5 : 2.6), 0, Math.PI * 2);
         ctx.fill();
       });
     }
@@ -3728,18 +3772,36 @@
             state.handDetected = true;
             state.handConfidence = handConf;
 
-            const pThumb = mapLandmarkToEyePx(lm[4], vw, vh, cw, ch, state.mirror);
+            // v7.1: Puntero vive directamente en la punta del dedo índice (lm[8])
             const pIndex = mapLandmarkToEyePx(lm[8], vw, vh, cw, ch, state.mirror);
-            const targetPxX = pThumb.x * 0.25 + pIndex.x * 0.75;
-            const targetPxY = pThumb.y * 0.25 + pIndex.y * 0.75;
+            const targetPxX = pIndex.x;
+            const targetPxY = pIndex.y;
+
+            // Detección de gesto de click/toque con el índice (sin pinch)
+            const tapSt = state.indexTap;
+            const palmRef = Math.max(0.04, dist3D(lm[0], lm[9]));
+            const idxCurl = dist3D(lm[8], lm[5]) / palmRef;
+            const idxZ = lm[8].z || 0;
+            const idxMove = Math.hypot(targetPxX - tapSt.prevPxX, targetPxY - tapSt.prevPxY);
+            tapSt.tapImpulse = false;
+            if (tapSt.prevCurl !== null && !state.isPinching && idxMove < 28) {
+              const curlDrop = tapSt.prevCurl - idxCurl;
+              const zPoke = tapSt.prevZ - idxZ;
+              if ((curlDrop > 0.082 || zPoke > 0.026) && (now - tapSt.lastClickAt > 460)) {
+                tapSt.tapImpulse = true;
+              }
+            }
+            tapSt.prevCurl = idxCurl;
+            tapSt.prevZ = idxZ;
+            tapSt.prevPxX = targetPxX;
+            tapSt.prevPxY = targetPxY;
 
             if (secIdx >= 0) {
               const sLm = smoothedHands[secIdx];
-              const sT = mapLandmarkToEyePx(sLm[4], vw, vh, cw, ch, state.mirror);
               const sI = mapLandmarkToEyePx(sLm[8], vw, vh, cw, ch, state.mirror);
               state.secHandVisible = true;
-              state.secPxX = sT.x * 0.25 + sI.x * 0.75;
-              state.secPxY = sT.y * 0.25 + sI.y * 0.75;
+              state.secPxX = sI.x;
+              state.secPxY = sI.y;
               state.secPinching = handPinches[secIdx].wantsPinch;
             } else {
               state.secHandVisible = false;
@@ -3834,6 +3896,10 @@
               state.pinchReleaseFrames = 0;
               state.pinchRejectedReason = "";
               state.hasSmoothInit = false;
+              state.indexTap.prevCurl = null;
+              state.indexTap.prevZ = null;
+              state.indexTap.hoverKey = "";
+              state.indexTap.tapImpulse = false;
               if (!state.scan.active && !state.gemini.loading && !state.gemini.listening) {
                 setHudText(state.isRecording ? "● REC · Buscando manos…" : `Vista ${Math.round(state.gyro.relYaw)}°`);
               }
