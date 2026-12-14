@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#000000" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <title>VisionXR Phone v3 — Óptica VR + Anclas 360°</title>
+  <title>VisionXR Phone v3.1 — Óptica VR + Pinch 3D + Anclas 360°</title>
   <style>
     :root {
       --glass-bg: rgba(20, 24, 34, 0.62);
@@ -775,7 +775,7 @@
 
   <div id="setup-screen">
     <div class="setup-card">
-      <div class="badge">● VisionXR Phone · v3.0 Óptica VR + Anclas 360°</div>
+      <div class="badge">● VisionXR Phone · v3.1 Pinch 3D + Óptica VR + Anclas 360°</div>
       <h1>Control Espacial en tu Cuarto</h1>
       <p class="lead">
         Óptica centrada estilo <strong>YouTube VR</strong> (máscara de lentes + zoom + IPD guardados), esqueleto 1:1 y <strong>anclaje 360°</strong> para dejar ventanas y objetos fijos en lugares reales de tu entorno.
@@ -910,8 +910,14 @@
       fps: 0,
       batteryText: "--%",
       handDetected: false,
+      handConfidence: 0,
       isPinching: false,
       pinchDist: 1,
+      pinchRatio3D: 1,
+      pinchMm: 99,
+      pinchHoldFrames: 0,
+      pinchReleaseFrames: 0,
+      pinchRejectedReason: "",
       smoothPxX: 0,
       smoothPxY: 0,
       hasSmoothInit: false,
@@ -1233,7 +1239,7 @@
           : state.fps;
 
         const report = {
-          app: "VisionXR Phone v3.0",
+          app: "VisionXR Phone v3.1",
           timestamp: new Date().toISOString(),
           durationSec: Number(durationSec),
           userAgent: navigator.userAgent,
@@ -1246,10 +1252,12 @@
           avgFps,
           anchorsCount: state.anchors.length,
           pinchStats: {
-            minDist: Number(state.diag.minPinch.toFixed(4)),
-            maxDist: Number(state.diag.maxPinch.toFixed(4)),
-            startThreshold: PINCH_START,
-            endThreshold: PINCH_END
+            mode: "3D-WorldLandmarks+Debounce",
+            minRatio3D: Number(state.diag.minPinch.toFixed(4)),
+            maxRatio3D: Number(state.diag.maxPinch.toFixed(4)),
+            startRatio: PINCH_RATIO_START,
+            endRatio: PINCH_RATIO_END,
+            confirmFrames: PINCH_START_FRAMES
           },
           gyroActive: state.gyro.active,
           errors: state.diag.errors,
@@ -1347,7 +1355,7 @@
       const elapsed = ((performance.now() - state.recStartTime) / 1000).toFixed(1);
       const lines = [
         `● REC ${elapsed}s | FPS:${state.fps} | Zoom:${Math.round(state.optics.lensScale * 100)}% Shift:${state.optics.lensShiftX}px`,
-        `Vid:${vw}x${vh} | Eye:${cw}x${ch} | Hand:${state.handDetected ? "OK" : "NO"} Pinch:${state.pinchDist.toFixed(3)}`,
+        `Vid:${vw}x${vh} | Hand:${state.handDetected ? "OK" : "NO"}(${Math.round(state.handConfidence * 100)}%) R3D:${state.pinchRatio3D.toFixed(2)} (${Math.round(state.pinchMm)}mm) ${state.pinchRejectedReason}`,
         `360 Gyro: Yaw=${state.gyro.relYaw.toFixed(1)}° Pitch=${state.gyro.relPitch.toFixed(1)}° | Anchors:${state.anchors.length}`
       ];
       recCtx.fillStyle = "rgba(2, 6, 14, 0.8)";
@@ -1920,8 +1928,9 @@
         ctx.stroke();
       });
 
-      ctx.strokeStyle = state.isPinching ? "#34d399" : "rgba(56, 189, 248, 0.72)";
-      ctx.lineWidth = state.isPinching ? 3 : 1.5;
+      const nearPinch = !state.isPinching && state.pinchRatio3D < PINCH_RATIO_END;
+      ctx.strokeStyle = state.isPinching ? "#34d399" : (nearPinch ? "#facc15" : "rgba(56, 189, 248, 0.72)");
+      ctx.lineWidth = state.isPinching ? 3.2 : (nearPinch ? 2.2 : 1.5);
       ctx.setLineDash([4, 4]);
       ctx.beginPath();
       ctx.moveTo(pts[4].x, pts[4].y);
@@ -1957,20 +1966,69 @@
       });
     }
 
-    const PINCH_START = 0.056;
-    const PINCH_END = 0.082;
+    // ==================== 3D SCALE-INVARIANT PINCH ENGINE ====================
+    const PINCH_RATIO_START = 0.30;
+    const PINCH_RATIO_END = 0.43;
+    const PINCH_MAX_METERS = 0.034;
+    const PINCH_START_FRAMES = 3;
+    const PINCH_END_FRAMES = 2;
+    const MIN_PINCH_HAND_CONF = 0.70;
+
+    function dist3D(a, b) {
+      return Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
+    }
+
+    function evaluatePinch3D(lm, worldLm, confidence, vw, vh) {
+      const aspect = vh / vw;
+      const dist2D = Math.hypot(lm[4].x - lm[8].x, (lm[4].y - lm[8].y) * aspect);
+      const palm2D = Math.max(0.04, Math.hypot(lm[0].x - lm[9].x, (lm[0].y - lm[9].y) * aspect));
+      const ratio2D = dist2D / palm2D;
+
+      let ratio3D = ratio2D;
+      let meters = ratio2D * 0.09;
+      let thumbNearIndexTip = true;
+      let indexNotBuriedInPalm = true;
+
+      if (worldLm && worldLm.length >= 21) {
+        const palm3D = Math.max(0.055, dist3D(worldLm[0], worldLm[9]));
+        meters = dist3D(worldLm[4], worldLm[8]);
+        ratio3D = meters / palm3D;
+
+        const thumbToIndexMcp = dist3D(worldLm[4], worldLm[5]);
+        thumbNearIndexTip = meters < thumbToIndexMcp * 0.95;
+
+        const indexTipToWrist = dist3D(worldLm[8], worldLm[0]);
+        const indexMcpToWrist = dist3D(worldLm[5], worldLm[0]);
+        indexNotBuriedInPalm = indexTipToWrist > indexMcpToWrist * 1.04;
+      }
+
+      let rejectReason = "";
+      let wantsPinch = false;
+
+      if (confidence < MIN_PINCH_HAND_CONF) {
+        rejectReason = "lowConf";
+      } else if (!thumbNearIndexTip) {
+        rejectReason = "knuckle";
+      } else if (!indexNotBuriedInPalm) {
+        rejectReason = "fist";
+      } else if (ratio3D < PINCH_RATIO_START && meters < PINCH_MAX_METERS && ratio2D < 0.48) {
+        wantsPinch = true;
+      }
+
+      const wantsRelease = ratio3D > PINCH_RATIO_END || meters > 0.048 || !indexNotBuriedInPalm;
+
+      return { dist2D, ratio3D, mm: meters * 1000, wantsPinch, wantsRelease, rejectReason };
+    }
 
     function updateDebugOverlay() {
       if (!state.showDebug) return;
       const vw = videoLeft.videoWidth || 0;
       const vh = videoLeft.videoHeight || 0;
-      const cw = eyeLeft.clientWidth || 0;
-      const ch = eyeLeft.clientHeight || 0;
       const txt =
         `FPS:${state.fps} | Zoom:${Math.round(state.optics.lensScale * 100)}% IPD:${state.optics.lensShiftX}px\n` +
-        `Vid:${vw}x${vh} | Eye:${cw}x${ch}\n` +
-        `Hand:${state.handDetected ? "OK" : "--"} Pinch:${state.pinchDist.toFixed(3)}\n` +
-        `360° Yaw:${state.gyro.relYaw.toFixed(0)}° Pitch:${state.gyro.relPitch.toFixed(0)}° | Anclas:${state.anchors.length}`;
+        `Hand:${state.handDetected ? "OK" : "--"} Conf:${Math.round(state.handConfidence * 100)}% ${state.pinchRejectedReason}\n` +
+        `Pinch3D: R=${state.pinchRatio3D.toFixed(2)} (${Math.round(state.pinchMm)}mm) ${state.isPinching ? "ON" : "OFF"}\n` +
+        `360° Yaw:${state.gyro.relYaw.toFixed(0)}° Pitch:${state.gyro.relPitch.toFixed(0)}° | Vid:${vw}x${vh}`;
       debugBoxLeft.textContent = txt;
       debugBoxRight.textContent = txt;
     }
@@ -2003,38 +2061,71 @@
 
         if (result.landmarks && result.landmarks.length > 0) {
           const lm = result.landmarks[0];
+          const worldLm = (result.worldLandmarks && result.worldLandmarks.length > 0) ? result.worldLandmarks[0] : null;
+          const handConf = result.handednesses?.[0]?.[0]?.score ?? 0.85;
+
           state.lastLandmarks = lm;
           state.handDetected = true;
+          state.handConfidence = handConf;
 
           const pThumb = mapLandmarkToEyePx(lm[4], vw, vh, cw, ch, state.mirror);
           const pIndex = mapLandmarkToEyePx(lm[8], vw, vh, cw, ch, state.mirror);
-          const targetPxX = (pThumb.x + pIndex.x) / 2;
-          const targetPxY = (pThumb.y + pIndex.y) / 2;
+          const targetPxX = pThumb.x * 0.3 + pIndex.x * 0.7;
+          const targetPxY = pThumb.y * 0.3 + pIndex.y * 0.7;
+
+          const pinch = evaluatePinch3D(lm, worldLm, handConf, vw, vh);
+          state.pinchDist = pinch.dist2D;
+          state.pinchRatio3D = pinch.ratio3D;
+          state.pinchMm = pinch.mm;
+          state.pinchRejectedReason = pinch.rejectReason;
+
+          if (state.isRecording) {
+            if (pinch.ratio3D < state.diag.minPinch) state.diag.minPinch = pinch.ratio3D;
+            if (pinch.ratio3D > state.diag.maxPinch) state.diag.maxPinch = pinch.ratio3D;
+          }
 
           if (!state.hasSmoothInit) {
             state.smoothPxX = targetPxX;
             state.smoothPxY = targetPxY;
             state.hasSmoothInit = true;
           } else {
-            state.smoothPxX = state.smoothPxX * 0.6 + targetPxX * 0.4;
-            state.smoothPxY = state.smoothPxY * 0.6 + targetPxY * 0.4;
+            const moveDelta = Math.hypot(targetPxX - state.smoothPxX, targetPxY - state.smoothPxY);
+            let alpha = Math.min(0.58, Math.max(0.22, moveDelta / 42));
+            if (!state.isPinching && pinch.ratio3D < PINCH_RATIO_END) {
+              alpha *= 0.65;
+            }
+            state.smoothPxX += (targetPxX - state.smoothPxX) * alpha;
+            state.smoothPxY += (targetPxY - state.smoothPxY) * alpha;
           }
 
-          const aspect = vh / vw;
-          const dist = Math.hypot(lm[4].x - lm[8].x, (lm[4].y - lm[8].y) * aspect);
-          state.pinchDist = dist;
-          if (state.isRecording) {
-            if (dist < state.diag.minPinch) state.diag.minPinch = dist;
-            if (dist > state.diag.maxPinch) state.diag.maxPinch = dist;
+          if (!state.isPinching) {
+            state.pinchReleaseFrames = 0;
+            if (pinch.wantsPinch) {
+              state.pinchHoldFrames++;
+              if (state.pinchHoldFrames >= PINCH_START_FRAMES) {
+                state.isPinching = true;
+                state.pinchHoldFrames = 0;
+              }
+            } else {
+              state.pinchHoldFrames = 0;
+            }
+          } else {
+            state.pinchHoldFrames = 0;
+            if (pinch.wantsRelease) {
+              state.pinchReleaseFrames++;
+              if (state.pinchReleaseFrames >= PINCH_END_FRAMES) {
+                state.isPinching = false;
+                state.pinchReleaseFrames = 0;
+              }
+            } else {
+              state.pinchReleaseFrames = 0;
+            }
           }
-
-          if (!state.isPinching && dist < PINCH_START) state.isPinching = true;
-          else if (state.isPinching && dist > PINCH_END) state.isPinching = false;
 
           if (!state.scan.active) {
             setHudText(
               state.isRecording
-                ? (state.isPinching ? "● REC · Pinch" : "● REC · Mano OK")
+                ? (state.isPinching ? "● REC · Pinch 3D" : "● REC · Mano OK")
                 : (state.isPinching ? "● Pinch activo" : `✋ ${Math.round(state.gyro.relYaw)}°`)
             );
           }
@@ -2042,7 +2133,11 @@
         } else {
           state.lastLandmarks = null;
           state.handDetected = false;
+          state.handConfidence = 0;
           state.isPinching = false;
+          state.pinchHoldFrames = 0;
+          state.pinchReleaseFrames = 0;
+          state.pinchRejectedReason = "";
           state.hasSmoothInit = false;
           if (!state.scan.active) {
             setHudText(state.isRecording ? "● REC · Buscando mano…" : `Vista ${Math.round(state.gyro.relYaw)}°`);
@@ -2071,9 +2166,9 @@
           },
           runningMode: "VIDEO",
           numHands: 1,
-          minHandDetectionConfidence: 0.5,
-          minHandPresenceConfidence: 0.5,
-          minTrackingConfidence: 0.5
+          minHandDetectionConfidence: 0.65,
+          minHandPresenceConfidence: 0.65,
+          minTrackingConfidence: 0.65
         });
       } catch (_) {
         handLandmarker = await HandLandmarker.createFromOptions(vision, {
