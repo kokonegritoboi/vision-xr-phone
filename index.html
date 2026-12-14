@@ -1,0 +1,1383 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#07080d" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <title>VisionXR Phone — Spatial Hand-Tracking HUD</title>
+  <style>
+    :root {
+      --glass-bg: rgba(24, 28, 38, 0.58);
+      --glass-bg-strong: rgba(18, 22, 32, 0.78);
+      --glass-border: rgba(255, 255, 255, 0.22);
+      --glass-highlight: rgba(255, 255, 255, 0.38);
+      --accent: #38bdf8;
+      --accent-glow: rgba(56, 189, 248, 0.45);
+      --ok: #34d399;
+      --text: #f8fafc;
+      --muted: rgba(248, 250, 252, 0.68);
+      --font: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #06070b;
+      color: var(--text);
+      font-family: var(--font);
+    }
+
+    #setup-screen {
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background:
+        radial-gradient(circle at 20% 20%, rgba(56, 189, 248, 0.16), transparent 45%),
+        radial-gradient(circle at 80% 80%, rgba(129, 140, 248, 0.16), transparent 45%),
+        #07090f;
+      overflow-y: auto;
+    }
+
+    #setup-screen.hidden {
+      display: none;
+    }
+
+    .setup-card {
+      width: 100%;
+      max-width: 480px;
+      padding: 28px 24px;
+      border-radius: 28px;
+      background: rgba(20, 24, 34, 0.82);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.15);
+      backdrop-filter: blur(24px);
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--accent);
+      background: rgba(56, 189, 248, 0.12);
+      border: 1px solid rgba(56, 189, 248, 0.3);
+      padding: 5px 10px;
+      border-radius: 999px;
+      margin-bottom: 14px;
+    }
+
+    .setup-card h1 {
+      font-size: 26px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      margin-bottom: 8px;
+    }
+
+    .setup-card p.lead {
+      font-size: 14px;
+      line-height: 1.5;
+      color: var(--muted);
+      margin-bottom: 20px;
+    }
+
+    .field {
+      margin-bottom: 16px;
+    }
+
+    .field label {
+      display: block;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+
+    .field select {
+      width: 100%;
+      padding: 12px 14px;
+      border-radius: 14px;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      background: rgba(10, 13, 20, 0.9);
+      color: var(--text);
+      font-size: 14px;
+      outline: none;
+    }
+
+    .mode-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .mode-btn {
+      padding: 12px 10px;
+      border-radius: 16px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(255, 255, 255, 0.04);
+      color: var(--text);
+      text-align: left;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .mode-btn.active {
+      border-color: var(--accent);
+      background: rgba(56, 189, 248, 0.16);
+      box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.35);
+    }
+
+    .mode-btn strong {
+      display: block;
+      font-size: 13px;
+      margin-bottom: 2px;
+    }
+
+    .mode-btn span {
+      display: block;
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    .tips {
+      margin: 16px 0 20px;
+      padding: 12px 14px;
+      border-radius: 16px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      font-size: 12px;
+      line-height: 1.5;
+      color: var(--muted);
+    }
+
+    .tips strong {
+      color: var(--text);
+    }
+
+    #btn-start {
+      width: 100%;
+      padding: 15px;
+      border: none;
+      border-radius: 16px;
+      background: linear-gradient(135deg, #38bdf8, #6366f1);
+      color: #fff;
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+      box-shadow: 0 10px 28px rgba(56, 189, 248, 0.35);
+      transition: transform 0.15s ease, opacity 0.15s ease;
+    }
+
+    #btn-start:active {
+      transform: scale(0.98);
+    }
+
+    #btn-start:disabled {
+      opacity: 0.6;
+      cursor: wait;
+    }
+
+    #setup-status {
+      margin-top: 12px;
+      font-size: 12px;
+      text-align: center;
+      color: var(--accent);
+      min-height: 18px;
+    }
+
+    #xr-viewport {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      width: 100vw;
+      height: 100vh;
+      background: #000;
+      overflow: hidden;
+    }
+
+    .eye {
+      position: relative;
+      height: 100%;
+      overflow: hidden;
+      background: #000;
+    }
+
+    #xr-viewport.mode-mono #eye-left {
+      width: 100%;
+    }
+
+    #xr-viewport.mode-mono #eye-right {
+      display: none;
+    }
+
+    #xr-viewport.mode-sbs .eye {
+      width: 50%;
+    }
+
+    #xr-viewport.mode-sbs #eye-left {
+      border-right: 1px solid rgba(255, 255, 255, 0.14);
+    }
+
+    .cam-video {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      pointer-events: none;
+      z-index: 1;
+    }
+
+    .cam-video.mirrored {
+      transform: scaleX(-1);
+    }
+
+    .hand-canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 2;
+    }
+
+    .spatial-stage {
+      position: absolute;
+      inset: 0;
+      z-index: 3;
+      will-change: transform;
+      transform-origin: center center;
+    }
+
+    .xr-window {
+      position: absolute;
+      width: 250px;
+      border-radius: 22px;
+      background: var(--glass-bg);
+      border: 1px solid var(--glass-border);
+      box-shadow:
+        0 18px 40px rgba(0, 0, 0, 0.45),
+        inset 0 1px 0 var(--glass-highlight);
+      backdrop-filter: blur(18px) saturate(155%);
+      -webkit-backdrop-filter: blur(18px) saturate(155%);
+      color: var(--text);
+      overflow: hidden;
+      transition: box-shadow 0.15s ease, border-color 0.15s ease;
+    }
+
+    #xr-viewport.mode-sbs .xr-window {
+      transform-origin: top left;
+      transform: scale(0.76);
+    }
+
+    .xr-window.hidden-win {
+      display: none;
+    }
+
+    .xr-window.dragging {
+      border-color: var(--accent);
+      box-shadow: 0 22px 48px rgba(56, 189, 248, 0.35), inset 0 1px 0 #fff;
+    }
+
+    .win-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 14px 8px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+      cursor: grab;
+    }
+
+    .win-title {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: rgba(255, 255, 255, 0.85);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .win-handle {
+      width: 34px;
+      height: 4px;
+      border-radius: 99px;
+      background: rgba(255, 255, 255, 0.38);
+    }
+
+    .win-body {
+      padding: 12px 14px 14px;
+    }
+
+    .clock-time {
+      font-size: 36px;
+      font-weight: 700;
+      letter-spacing: -0.03em;
+      line-height: 1.05;
+    }
+
+    .clock-date {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 4px;
+      text-transform: capitalize;
+    }
+
+    .telemetry-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      margin-top: 12px;
+    }
+
+    .metric-pill {
+      padding: 6px 8px;
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.08);
+      text-align: center;
+    }
+
+    .metric-pill span {
+      display: block;
+      font-size: 9px;
+      color: var(--muted);
+      text-transform: uppercase;
+    }
+
+    .metric-pill strong {
+      font-size: 12px;
+      color: var(--text);
+    }
+
+    .xr-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      padding: 8px 12px;
+      border-radius: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      background: rgba(255, 255, 255, 0.1);
+      color: var(--text);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 0.12s ease, background 0.12s ease, border-color 0.12s ease;
+    }
+
+    .xr-btn.xr-hover {
+      background: rgba(56, 189, 248, 0.34);
+      border-color: var(--accent);
+      transform: scale(1.06);
+      box-shadow: 0 0 16px var(--accent-glow);
+    }
+
+    .xr-btn.active {
+      background: rgba(56, 189, 248, 0.32);
+      border-color: var(--accent);
+    }
+
+    .audio-controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    .audio-track {
+      font-size: 14px;
+      font-weight: 600;
+    }
+
+    .audio-sub {
+      font-size: 11px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .notes-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin-bottom: 10px;
+      max-height: 120px;
+      overflow-y: auto;
+    }
+
+    .note-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 10px;
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      font-size: 12px;
+      text-align: left;
+    }
+
+    .note-item.done {
+      opacity: 0.55;
+      text-decoration: line-through;
+    }
+
+    .note-dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      border: 1.5px solid var(--accent);
+      flex-shrink: 0;
+    }
+
+    .note-item.done .note-dot {
+      background: var(--ok);
+      border-color: var(--ok);
+    }
+
+    .draw-canvas {
+      width: 100%;
+      height: 124px;
+      border-radius: 14px;
+      background: rgba(6, 10, 18, 0.55);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      display: block;
+    }
+
+    .draw-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      margin-top: 8px;
+    }
+
+    .color-chip {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      border: 2px solid rgba(255, 255, 255, 0.4);
+      padding: 0;
+    }
+
+    .xr-dock {
+      position: absolute;
+      left: 50%;
+      bottom: 14px;
+      transform: translateX(-50%);
+      z-index: 8;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 10px;
+      border-radius: 999px;
+      background: var(--glass-bg-strong);
+      border: 1px solid var(--glass-border);
+      backdrop-filter: blur(22px);
+      -webkit-backdrop-filter: blur(22px);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+      max-width: 96%;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
+    #xr-viewport.mode-sbs .xr-dock {
+      bottom: 10px;
+      transform: translateX(-50%) scale(0.76);
+      transform-origin: bottom center;
+    }
+
+    .dock-btn {
+      padding: 7px 11px;
+      border-radius: 999px;
+      font-size: 11px;
+      white-space: nowrap;
+    }
+
+    .xr-cursor {
+      position: absolute;
+      width: 24px;
+      height: 24px;
+      margin-left: -12px;
+      margin-top: -12px;
+      border-radius: 50%;
+      border: 2.5px solid rgba(255, 255, 255, 0.92);
+      background: rgba(56, 189, 248, 0.2);
+      box-shadow: 0 0 16px rgba(56, 189, 248, 0.7);
+      pointer-events: none;
+      z-index: 20;
+      opacity: 0;
+      transition: width 0.1s ease, height 0.1s ease, margin 0.1s ease, background 0.1s ease, opacity 0.18s ease;
+    }
+
+    .xr-cursor.visible {
+      opacity: 1;
+    }
+
+    .xr-cursor.pinching {
+      width: 14px;
+      height: 14px;
+      margin-left: -7px;
+      margin-top: -7px;
+      background: #38bdf8;
+      border-color: #ffffff;
+      box-shadow: 0 0 22px #38bdf8;
+    }
+
+    .hud-pill {
+      position: absolute;
+      top: 10px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 9;
+      padding: 5px 12px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+      background: rgba(12, 16, 24, 0.72);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      color: var(--text);
+      pointer-events: none;
+      white-space: nowrap;
+    }
+
+    #xr-viewport.mode-sbs .hud-pill {
+      transform: translateX(-50%) scale(0.78);
+    }
+  </style>
+</head>
+<body>
+
+  <div id="setup-screen">
+    <div class="setup-card">
+      <div class="badge">● VisionXR Phone · Spatial Web</div>
+      <h1>Control Espacial con tus Manos</h1>
+      <p class="lead">
+        Convierte tu celular y visor genérico en un HUD espacial con <strong>passthrough</strong>, giroscopio 3DoF y gestos <strong>pinch</strong> (pulgar + índice) con IA local.
+      </p>
+
+      <div class="field">
+        <label for="camera-select">Cámara (recomendado: trasera gran angular 0.5x)</label>
+        <select id="camera-select">
+          <option value="environment">Cámara trasera (automática)</option>
+          <option value="user">Cámara frontal (ideal para probar sin visor)</option>
+        </select>
+      </div>
+
+      <div class="field">
+        <label>Modo de visualización</label>
+        <div class="mode-grid">
+          <button type="button" class="mode-btn active" data-mode="sbs">
+            <strong>Visor VR (Estéreo SBS)</strong>
+            <span>Pantalla dividida para lentes</span>
+          </button>
+          <button type="button" class="mode-btn" data-mode="mono">
+            <strong>Pantalla Completa</strong>
+            <span>Probar gestos sin visor</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="tips">
+        <strong>Cómo usarlo:</strong> apunta con tu mano frente a la cámara. Junta <strong>pulgar e índice (pinch)</strong> para hacer clic, arrastrar cualquier ventana desde su barra superior o dibujar en el aire.
+      </div>
+
+      <button id="btn-start" type="button">Iniciar Experiencia Espacial</button>
+      <div id="setup-status"></div>
+    </div>
+  </div>
+
+  <div id="xr-viewport" class="mode-sbs">
+    <div class="eye" id="eye-left">
+      <video class="cam-video" id="video-left" autoplay playsinline muted></video>
+      <canvas class="hand-canvas" id="hand-canvas-left"></canvas>
+      <div class="hud-pill" id="hud-pill-left">Buscando mano…</div>
+      <div class="spatial-stage" id="stage-left"></div>
+      <div class="xr-cursor" id="cursor-left"></div>
+      <div class="xr-dock" id="dock-left"></div>
+    </div>
+
+    <div class="eye" id="eye-right">
+      <video class="cam-video" id="video-right" autoplay playsinline muted></video>
+      <canvas class="hand-canvas" id="hand-canvas-right"></canvas>
+      <div class="hud-pill" id="hud-pill-right">Buscando mano…</div>
+      <div class="spatial-stage" id="stage-right"></div>
+      <div class="xr-cursor" id="cursor-right"></div>
+      <div class="xr-dock" id="dock-right"></div>
+    </div>
+  </div>
+
+  <script type="module">
+    import { FilesetResolver, HandLandmarker } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs";
+
+    const state = {
+      running: false,
+      mode: "sbs",
+      mirror: false,
+      showSkeleton: true,
+      ipdOffset: 10,
+      fps: 0,
+      batteryText: "--%",
+      handDetected: false,
+      isPinching: false,
+      smoothX: 0.5,
+      smoothY: 0.5,
+      gyro: { yaw: 0, pitch: 0, originYaw: null, originPitch: null, active: false },
+      windows: {
+        clock: { visible: true, x: 24, y: 54 },
+        audio: { visible: true, x: 24, y: 245 },
+        notes: { visible: true, x: 295, y: 54 },
+        draw:  { visible: false, x: 295, y: 245 }
+      },
+      draggingWin: null,
+      dragOffsetX: 0,
+      dragOffsetY: 0,
+      notes: [
+        { id: 1, text: "Probar gesto pinch en el visor", done: false },
+        { id: 2, text: "Ajustar IPD para vista 3D cómoda", done: false },
+        { id: 3, text: "Arrastrar ventanas en el aire", done: false }
+      ],
+      audio: {
+        playing: false,
+        trackIndex: 0,
+        volume: 0.25,
+        tracks: [
+          { name: "Noche Lo-Fi", sub: "Acorde cálido · 60 BPM", freqs: [220, 261.63, 329.63, 392.0] },
+          { name: "Lluvia Espacial", sub: "Drone atmosférico", freqs: [146.83, 220.0, 293.66, 329.63] },
+          { name: "Focus 432Hz", sub: "Pulso binaural suave", freqs: [216, 324, 432, 540] }
+        ]
+      },
+      draw: {
+        color: "#38bdf8",
+        strokes: [],
+        currentStroke: null
+      }
+    };
+
+    const setupScreen = document.getElementById("setup-screen");
+    const cameraSelect = document.getElementById("camera-select");
+    const btnStart = document.getElementById("btn-start");
+    const setupStatus = document.getElementById("setup-status");
+    const viewport = document.getElementById("xr-viewport");
+
+    const videoLeft = document.getElementById("video-left");
+    const videoRight = document.getElementById("video-right");
+    const handCanvasLeft = document.getElementById("hand-canvas-left");
+    const handCanvasRight = document.getElementById("hand-canvas-right");
+    const stageLeft = document.getElementById("stage-left");
+    const stageRight = document.getElementById("stage-right");
+    const dockLeft = document.getElementById("dock-left");
+    const dockRight = document.getElementById("dock-right");
+    const cursorLeft = document.getElementById("cursor-left");
+    const cursorRight = document.getElementById("cursor-right");
+    const hudPillLeft = document.getElementById("hud-pill-left");
+    const hudPillRight = document.getElementById("hud-pill-right");
+
+    let handLandmarker = null;
+    let mediaStream = null;
+    let lastVideoTime = -1;
+    let frameCount = 0;
+    let lastFpsTime = performance.now();
+
+    document.querySelectorAll(".mode-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".mode-btn").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        state.mode = btn.dataset.mode;
+      });
+    });
+
+    async function populateCameras() {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) return;
+      try {
+        const devices = await navigator.mediaDevices.enumerateDevices();
+        const videos = devices.filter((d) => d.kind === "videoinput");
+        if (!videos.some((v) => v.label)) return;
+
+        cameraSelect.innerHTML = "";
+        let preferredId = "";
+        videos.forEach((v, idx) => {
+          const opt = document.createElement("option");
+          opt.value = v.deviceId;
+          const label = v.label || `Cámara ${idx + 1}`;
+          opt.textContent = label;
+          if (/ultra|wide|0\.5|back|rear|environment/i.test(label) && !preferredId) {
+            preferredId = v.deviceId;
+          }
+          cameraSelect.appendChild(opt);
+        });
+        if (preferredId) cameraSelect.value = preferredId;
+      } catch (_) {}
+    }
+    populateCameras();
+
+    let audioCtx = null;
+    let masterGain = null;
+    let activeOscs = [];
+
+    function stopAmbientAudio() {
+      activeOscs.forEach((o) => { try { o.stop(); o.disconnect(); } catch (_) {} });
+      activeOscs = [];
+      state.audio.playing = false;
+    }
+
+    function startAmbientAudio() {
+      stopAmbientAudio();
+      const AudioContextCls = window.AudioContext || window.webkitAudioContext;
+      if (!AudioContextCls) return;
+      if (!audioCtx) {
+        audioCtx = new AudioContextCls();
+        masterGain = audioCtx.createGain();
+        masterGain.connect(audioCtx.destination);
+      }
+      if (audioCtx.state === "suspended") audioCtx.resume();
+      masterGain.gain.setValueAtTime(state.audio.volume * 0.14, audioCtx.currentTime);
+
+      const track = state.audio.tracks[state.audio.trackIndex];
+      const filter = audioCtx.createBiquadFilter();
+      filter.type = "lowpass";
+      filter.frequency.value = 620;
+      filter.connect(masterGain);
+
+      track.freqs.forEach((f, i) => {
+        const osc = audioCtx.createOscillator();
+        osc.type = i % 2 === 0 ? "sine" : "triangle";
+        osc.frequency.value = f;
+        osc.detune.value = (i - 1.5) * 4;
+        osc.connect(filter);
+        osc.start();
+        activeOscs.push(osc);
+      });
+      state.audio.playing = true;
+    }
+
+    function startVoiceNote() {
+      const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SpeechRec) {
+        state.notes.unshift({
+          id: Date.now(),
+          text: `Nota rápida (${new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })})`,
+          done: false
+        });
+        renderStages();
+        return;
+      }
+      setHudText("Escuchando nota de voz…");
+      const rec = new SpeechRec();
+      rec.lang = "es-MX";
+      rec.interimResults = false;
+      rec.maxAlternatives = 1;
+      rec.onresult = (e) => {
+        const transcript = e.results[0][0].transcript;
+        if (transcript) {
+          state.notes.unshift({ id: Date.now(), text: transcript, done: false });
+          renderStages();
+        }
+      };
+      rec.onerror = () => setHudText("No se pudo escuchar voz");
+      rec.start();
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, (m) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
+    }
+
+    function buildStageHTML(eyeSuffix) {
+      const w = state.windows;
+      const track = state.audio.tracks[state.audio.trackIndex];
+      const now = new Date();
+      const timeStr = now.toLocaleTimeString("es-MX", { hour: "2-digit", minute: "2-digit" });
+      const dateStr = now.toLocaleDateString("es-MX", { weekday: "short", day: "numeric", month: "short" });
+
+      const notesHtml = state.notes.map((n) => `
+        <button type="button" class="xr-btn note-item ${n.done ? "done" : ""}" data-action="toggle-note" data-id="${n.id}">
+          <span class="note-dot"></span>
+          <span>${escapeHtml(n.text)}</span>
+        </button>
+      `).join("");
+
+      return `
+        <div class="xr-window ${w.clock.visible ? "" : "hidden-win"} ${state.draggingWin === "clock" ? "dragging" : ""}"
+             data-win="clock" style="left:${w.clock.x}px; top:${w.clock.y}px;">
+          <div class="win-bar" data-drag="clock">
+            <span class="win-title">● Sistema</span>
+            <span class="win-handle"></span>
+          </div>
+          <div class="win-body">
+            <div class="clock-time" data-clock-time>${timeStr}</div>
+            <div class="clock-date" data-clock-date>${dateStr}</div>
+            <div class="telemetry-row">
+              <div class="metric-pill"><span>FPS</span><strong data-fps>${state.fps}</strong></div>
+              <div class="metric-pill"><span>Bat</span><strong data-bat>${state.batteryText}</strong></div>
+              <div class="metric-pill"><span>IPD</span><strong>${state.ipdOffset}px</strong></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="xr-window ${w.audio.visible ? "" : "hidden-win"} ${state.draggingWin === "audio" ? "dragging" : ""}"
+             data-win="audio" style="left:${w.audio.x}px; top:${w.audio.y}px;">
+          <div class="win-bar" data-drag="audio">
+            <span class="win-title">♫ Ambiente</span>
+            <span class="win-handle"></span>
+          </div>
+          <div class="win-body">
+            <div class="audio-track">${track.name}</div>
+            <div class="audio-sub">${track.sub}</div>
+            <div class="audio-controls">
+              <button type="button" class="xr-btn ${state.audio.playing ? "active" : ""}" data-action="audio-toggle">
+                ${state.audio.playing ? "❚❚ Pausa" : "▶ Play"}
+              </button>
+              <button type="button" class="xr-btn" data-action="audio-next">Siguiente ⏭</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="xr-window ${w.notes.visible ? "" : "hidden-win"} ${state.draggingWin === "notes" ? "dragging" : ""}"
+             data-win="notes" style="left:${w.notes.x}px; top:${w.notes.y}px;">
+          <div class="win-bar" data-drag="notes">
+            <span class="win-title">✦ Notas</span>
+            <span class="win-handle"></span>
+          </div>
+          <div class="win-body">
+            <div class="notes-list">${notesHtml}</div>
+            <button type="button" class="xr-btn" style="width:100%" data-action="voice-note">🎙 Dictar nota</button>
+          </div>
+        </div>
+
+        <div class="xr-window ${w.draw.visible ? "" : "hidden-win"} ${state.draggingWin === "draw" ? "dragging" : ""}"
+             data-win="draw" style="left:${w.draw.x}px; top:${w.draw.y}px;">
+          <div class="win-bar" data-drag="draw">
+            <span class="win-title">✎ Air-Draw</span>
+            <span class="win-handle"></span>
+          </div>
+          <div class="win-body">
+            <canvas class="draw-canvas" id="draw-canvas-${eyeSuffix}" width="220" height="124" data-draw-pad="1"></canvas>
+            <div class="draw-toolbar">
+              <div style="display:flex;gap:6px;">
+                <button type="button" class="xr-btn color-chip" style="background:#38bdf8" data-action="draw-color" data-val="#38bdf8"></button>
+                <button type="button" class="xr-btn color-chip" style="background:#f472b6" data-action="draw-color" data-val="#f472b6"></button>
+                <button type="button" class="xr-btn color-chip" style="background:#facc15" data-action="draw-color" data-val="#facc15"></button>
+                <button type="button" class="xr-btn color-chip" style="background:#ffffff" data-action="draw-color" data-val="#ffffff"></button>
+              </div>
+              <button type="button" class="xr-btn" data-action="draw-clear">Limpiar</button>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function buildDockHTML() {
+      return `
+        <button type="button" class="xr-btn dock-btn ${state.mode === "sbs" ? "active" : ""}" data-action="toggle-mode">
+          ${state.mode === "sbs" ? "VR Estéreo" : "Mono"}
+        </button>
+        <button type="button" class="xr-btn dock-btn" data-action="recenter">◎ Recentrar</button>
+        <button type="button" class="xr-btn dock-btn ${state.windows.clock.visible ? "active" : ""}" data-action="toggle-win" data-val="clock">Reloj</button>
+        <button type="button" class="xr-btn dock-btn ${state.windows.audio.visible ? "active" : ""}" data-action="toggle-win" data-val="audio">Audio</button>
+        <button type="button" class="xr-btn dock-btn ${state.windows.notes.visible ? "active" : ""}" data-action="toggle-win" data-val="notes">Notas</button>
+        <button type="button" class="xr-btn dock-btn ${state.windows.draw.visible ? "active" : ""}" data-action="toggle-win" data-val="draw">Pizarra</button>
+        <button type="button" class="xr-btn dock-btn ${state.showSkeleton ? "active" : ""}" data-action="toggle-skel">Mano</button>
+        <button type="button" class="xr-btn dock-btn" data-action="ipd-down">IPD-</button>
+        <button type="button" class="xr-btn dock-btn" data-action="ipd-up">IPD+</button>
+        <button type="button" class="xr-btn dock-btn" data-action="exit">✕</button>
+      `;
+    }
+
+    function renderStages() {
+      viewport.className = state.mode === "sbs" ? "mode-sbs" : "mode-mono";
+      stageLeft.innerHTML = buildStageHTML("left");
+      stageRight.innerHTML = buildStageHTML("right");
+      const dockHtml = buildDockHTML();
+      dockLeft.innerHTML = dockHtml;
+      dockRight.innerHTML = dockHtml;
+      redrawAirCanvas();
+    }
+
+    function redrawAirCanvas() {
+      ["left", "right"].forEach((side) => {
+        const c = document.getElementById(`draw-canvas-${side}`);
+        if (!c) return;
+        const ctx = c.getContext("2d");
+        ctx.clearRect(0, 0, c.width, c.height);
+        ctx.lineCap = "round";
+        ctx.lineJoin = "round";
+        ctx.lineWidth = 3;
+        state.draw.strokes.forEach((stroke) => {
+          if (stroke.pts.length < 2) return;
+          ctx.strokeStyle = stroke.color;
+          ctx.beginPath();
+          ctx.moveTo(stroke.pts[0].x * c.width, stroke.pts[0].y * c.height);
+          for (let i = 1; i < stroke.pts.length; i++) {
+            ctx.lineTo(stroke.pts[i].x * c.width, stroke.pts[i].y * c.height);
+          }
+          ctx.stroke();
+        });
+      });
+    }
+
+    function updateWindowPositionsOnly() {
+      Object.entries(state.windows).forEach(([key, cfg]) => {
+        document.querySelectorAll(`.xr-window[data-win="${key}"]`).forEach((el) => {
+          el.style.left = `${cfg.x}px`;
+          el.style.top = `${cfg.y}px`;
+          el.classList.toggle("dragging", state.draggingWin === key);
+        });
+      });
+    }
+
+    function setHudText(text) {
+      hudPillLeft.textContent = text;
+      hudPillRight.textContent = text;
+    }
+
+    function triggerAction(action, val, id) {
+      if (navigator.vibrate) navigator.vibrate(14);
+      switch (action) {
+        case "toggle-mode":
+          state.mode = state.mode === "sbs" ? "mono" : "sbs";
+          renderStages();
+          break;
+        case "recenter":
+          state.gyro.originYaw = state.gyro.yaw;
+          state.gyro.originPitch = state.gyro.pitch;
+          setHudText("Vista recentrada ◎");
+          break;
+        case "toggle-win":
+          if (state.windows[val]) {
+            state.windows[val].visible = !state.windows[val].visible;
+            renderStages();
+          }
+          break;
+        case "toggle-skel":
+          state.showSkeleton = !state.showSkeleton;
+          renderStages();
+          break;
+        case "ipd-down":
+          state.ipdOffset = Math.max(0, state.ipdOffset - 3);
+          renderStages();
+          break;
+        case "ipd-up":
+          state.ipdOffset = Math.min(28, state.ipdOffset + 3);
+          renderStages();
+          break;
+        case "audio-toggle":
+          if (state.audio.playing) stopAmbientAudio();
+          else startAmbientAudio();
+          renderStages();
+          break;
+        case "audio-next":
+          state.audio.trackIndex = (state.audio.trackIndex + 1) % state.audio.tracks.length;
+          if (state.audio.playing) startAmbientAudio();
+          renderStages();
+          break;
+        case "toggle-note":
+          state.notes = state.notes.map((n) => (String(n.id) === String(id) ? { ...n, done: !n.done } : n));
+          renderStages();
+          break;
+        case "voice-note":
+          startVoiceNote();
+          break;
+        case "draw-color":
+          state.draw.color = val;
+          break;
+        case "draw-clear":
+          state.draw.strokes = [];
+          redrawAirCanvas();
+          break;
+        case "exit":
+          stopExperience();
+          break;
+      }
+    }
+
+    viewport.addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-action]");
+      if (btn) {
+        triggerAction(btn.dataset.action, btn.dataset.val, btn.dataset.id);
+      }
+    });
+
+    function setupGyroscope() {
+      const DEG = Math.PI / 180;
+      const handler = (ev) => {
+        if (ev.alpha === null && ev.beta === null) return;
+        state.gyro.active = true;
+        const a = (ev.alpha || 0) * DEG;
+        const b = (ev.beta || 0) * DEG;
+        const g = (ev.gamma || 0) * DEG;
+
+        const sa = Math.sin(a), ca = Math.cos(a);
+        const sb = Math.sin(b), cb = Math.cos(b);
+        const sg = Math.sin(g), cg = Math.cos(g);
+
+        const vx = -ca * sg - sa * sb * cg;
+        const vy = -sa * sg + ca * sb * cg;
+        const vz = -cb * cg;
+
+        const yaw = Math.atan2(vx, vy) * (180 / Math.PI);
+        const pitch = Math.asin(Math.max(-1, Math.min(1, vz))) * (180 / Math.PI);
+
+        state.gyro.yaw = yaw;
+        state.gyro.pitch = pitch;
+        if (state.gyro.originYaw === null) {
+          state.gyro.originYaw = yaw;
+          state.gyro.originPitch = pitch;
+        }
+      };
+
+      if (typeof DeviceOrientationEvent !== "undefined" && typeof DeviceOrientationEvent.requestPermission === "function") {
+        DeviceOrientationEvent.requestPermission().then((res) => {
+          if (res === "granted") window.addEventListener("deviceorientation", handler);
+        }).catch(() => {});
+      } else {
+        window.addEventListener("deviceorientation", handler);
+      }
+    }
+
+    function shortestAngleDelta(target, origin) {
+      let d = target - origin;
+      while (d > 180) d -= 360;
+      while (d < -180) d += 360;
+      return d;
+    }
+
+    function applySpatialTransforms() {
+      let dx = 0;
+      let dy = 0;
+      if (state.gyro.active && state.gyro.originYaw !== null) {
+        const dYaw = shortestAngleDelta(state.gyro.yaw, state.gyro.originYaw);
+        const dPitch = state.gyro.pitch - state.gyro.originPitch;
+        dx = Math.max(-260, Math.min(260, -dYaw * 5.0));
+        dy = Math.max(-180, Math.min(180, dPitch * 4.2));
+      }
+      const ipd = state.mode === "sbs" ? state.ipdOffset : 0;
+      stageLeft.style.transform = `translate3d(${dx + ipd}px, ${dy}px, 0)`;
+      stageRight.style.transform = `translate3d(${dx - ipd}px, ${dy}px, 0)`;
+    }
+
+    let wasPinching = false;
+
+    function clearHoverHighlights() {
+      document.querySelectorAll(".xr-hover").forEach((el) => el.classList.remove("xr-hover"));
+    }
+
+    function highlightMatchingButtons(act, val, id) {
+      document.querySelectorAll(`[data-action="${act}"]`).forEach((b) => {
+        if ((b.dataset.val || "") === val && (b.dataset.id || "") === id) {
+          b.classList.add("xr-hover");
+        }
+      });
+    }
+
+    function processPointerInteraction() {
+      const eyeRect = document.getElementById("eye-left").getBoundingClientRect();
+      const px = eyeRect.left + state.smoothX * eyeRect.width;
+      const py = eyeRect.top + state.smoothY * eyeRect.height;
+
+      const pctX = `${state.smoothX * 100}%`;
+      const pctY = `${state.smoothY * 100}%`;
+      [cursorLeft, cursorRight].forEach((c) => {
+        c.style.left = pctX;
+        c.style.top = pctY;
+        c.classList.toggle("visible", state.handDetected);
+        c.classList.toggle("pinching", state.isPinching);
+      });
+
+      if (!state.handDetected) {
+        state.draggingWin = null;
+        state.draw.currentStroke = null;
+        wasPinching = false;
+        clearHoverHighlights();
+        return;
+      }
+
+      if (state.draggingWin) {
+        if (state.isPinching) {
+          const stageRect = stageLeft.getBoundingClientRect();
+          state.windows[state.draggingWin].x = Math.round(px - stageRect.left - state.dragOffsetX);
+          state.windows[state.draggingWin].y = Math.round(py - stageRect.top - state.dragOffsetY);
+          updateWindowPositionsOnly();
+        } else {
+          state.draggingWin = null;
+          updateWindowPositionsOnly();
+        }
+        wasPinching = state.isPinching;
+        return;
+      }
+
+      const el = document.elementFromPoint(px, py);
+      clearHoverHighlights();
+
+      if (el && el.dataset && el.dataset.drawPad) {
+        const r = el.getBoundingClientRect();
+        const nx = Math.max(0, Math.min(1, (px - r.left) / r.width));
+        const ny = Math.max(0, Math.min(1, (py - r.top) / r.height));
+        if (state.isPinching) {
+          if (!state.draw.currentStroke) {
+            state.draw.currentStroke = { color: state.draw.color, pts: [{ x: nx, y: ny }] };
+            state.draw.strokes.push(state.draw.currentStroke);
+          } else {
+            state.draw.currentStroke.pts.push({ x: nx, y: ny });
+          }
+          redrawAirCanvas();
+        } else {
+          state.draw.currentStroke = null;
+        }
+        wasPinching = state.isPinching;
+        return;
+      } else {
+        state.draw.currentStroke = null;
+      }
+
+      const dragBar = el && el.closest("[data-drag]");
+      if (dragBar) {
+        if (state.isPinching && !wasPinching) {
+          const winKey = dragBar.dataset.drag;
+          const stageRect = stageLeft.getBoundingClientRect();
+          state.draggingWin = winKey;
+          state.dragOffsetX = px - stageRect.left - state.windows[winKey].x;
+          state.dragOffsetY = py - stageRect.top - state.windows[winKey].y;
+          updateWindowPositionsOnly();
+        }
+        wasPinching = state.isPinching;
+        return;
+      }
+
+      const actionBtn = el && el.closest("[data-action]");
+      if (actionBtn) {
+        const act = actionBtn.dataset.action;
+        const val = actionBtn.dataset.val || "";
+        const id = actionBtn.dataset.id || "";
+        highlightMatchingButtons(act, val, id);
+        if (state.isPinching && !wasPinching) {
+          triggerAction(act, val, id);
+        }
+      }
+
+      wasPinching = state.isPinching;
+    }
+
+    const HAND_LINKS = [
+      [0,1],[1,2],[2,3],[3,4],
+      [0,5],[5,6],[6,7],[7,8],
+      [5,9],[9,10],[10,11],[11,12],
+      [9,13],[13,14],[14,15],[15,16],
+      [13,17],[17,18],[18,19],[19,20],[0,17]
+    ];
+
+    function drawHandOverlay(landmarks) {
+      const canvases = state.mode === "sbs" ? [handCanvasLeft, handCanvasRight] : [handCanvasLeft];
+      canvases.forEach((c) => {
+        if (c.width !== c.clientWidth || c.height !== c.clientHeight) {
+          c.width = c.clientWidth || 320;
+          c.height = c.clientHeight || 240;
+        }
+        const ctx = c.getContext("2d");
+        ctx.clearRect(0, 0, c.width, c.height);
+        if (!landmarks || !state.showSkeleton) return;
+
+        const w = c.width;
+        const h = c.height;
+        const gx = (p) => (state.mirror ? 1 - p.x : p.x) * w;
+        const gy = (p) => p.y * h;
+
+        ctx.strokeStyle = state.isPinching ? "rgba(56, 189, 248, 0.9)" : "rgba(255, 255, 255, 0.45)";
+        ctx.lineWidth = 2;
+        HAND_LINKS.forEach(([a, b]) => {
+          ctx.beginPath();
+          ctx.moveTo(gx(landmarks[a]), gy(landmarks[a]));
+          ctx.lineTo(gx(landmarks[b]), gy(landmarks[b]));
+          ctx.stroke();
+        });
+
+        [4, 8].forEach((idx) => {
+          ctx.fillStyle = state.isPinching ? "#38bdf8" : "#ffffff";
+          ctx.beginPath();
+          ctx.arc(gx(landmarks[idx]), gy(landmarks[idx]), 5, 0, Math.PI * 2);
+          ctx.fill();
+        });
+      });
+    }
+
+    const PINCH_START = 0.056;
+    const PINCH_END = 0.082;
+
+    function xrLoop() {
+      if (!state.running) return;
+
+      frameCount++;
+      const now = performance.now();
+      if (now - lastFpsTime >= 1000) {
+        state.fps = frameCount;
+        frameCount = 0;
+        lastFpsTime = now;
+        document.querySelectorAll("[data-fps]").forEach((el) => (el.textContent = state.fps));
+        const t = new Date().toLocaleTimeString("es-MX", { hour: "2-digit", minute: "2-digit" });
+        document.querySelectorAll("[data-clock-time]").forEach((el) => (el.textContent = t));
+      }
+
+      applySpatialTransforms();
+
+      if (handLandmarker && videoLeft.readyState >= 2 && videoLeft.currentTime !== lastVideoTime) {
+        lastVideoTime = videoLeft.currentTime;
+        const result = handLandmarker.detectForVideo(videoLeft, now);
+
+        if (result.landmarks && result.landmarks.length > 0) {
+          const lm = result.landmarks[0];
+          state.handDetected = true;
+
+          const thumb = lm[4];
+          const index = lm[8];
+          const midX = (thumb.x + index.x) / 2;
+          const midY = (thumb.y + index.y) / 2;
+          const targetX = state.mirror ? 1 - midX : midX;
+          const targetY = midY;
+
+          state.smoothX = state.smoothX * 0.65 + targetX * 0.35;
+          state.smoothY = state.smoothY * 0.65 + targetY * 0.35;
+
+          const dist = Math.hypot(thumb.x - index.x, thumb.y - index.y);
+          if (!state.isPinching && dist < PINCH_START) state.isPinching = true;
+          else if (state.isPinching && dist > PINCH_END) state.isPinching = false;
+
+          setHudText(state.isPinching ? "● Pinch activo" : "✋ Mano detectada");
+          drawHandOverlay(lm);
+        } else {
+          state.handDetected = false;
+          state.isPinching = false;
+          setHudText("Muestra tu mano frente a la cámara");
+          drawHandOverlay(null);
+        }
+        processPointerInteraction();
+      }
+
+      requestAnimationFrame(xrLoop);
+    }
+
+    async function initHandLandmarker() {
+      if (handLandmarker) return;
+      const vision = await FilesetResolver.forVisionTasks(
+        "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm"
+      );
+      try {
+        handLandmarker = await HandLandmarker.createFromOptions(vision, {
+          baseOptions: {
+            modelAssetPath: "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task",
+            delegate: "GPU"
+          },
+          runningMode: "VIDEO",
+          numHands: 1,
+          minHandDetectionConfidence: 0.5,
+          minHandPresenceConfidence: 0.5,
+          minTrackingConfidence: 0.5
+        });
+      } catch (_) {
+        handLandmarker = await HandLandmarker.createFromOptions(vision, {
+          baseOptions: {
+            modelAssetPath: "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task",
+            delegate: "CPU"
+          },
+          runningMode: "VIDEO",
+          numHands: 1
+        });
+      }
+    }
+
+    async function startExperience() {
+      btnStart.disabled = true;
+      setupStatus.textContent = "Solicitando acceso a cámara…";
+
+      try {
+        const camVal = cameraSelect.value;
+        let videoConstraints = { width: { ideal: 1280 }, height: { ideal: 720 } };
+        if (camVal === "environment" || camVal === "user") {
+          videoConstraints.facingMode = { ideal: camVal };
+          state.mirror = camVal === "user";
+        } else {
+          videoConstraints.deviceId = { exact: camVal };
+          const selectedLabel = cameraSelect.options[cameraSelect.selectedIndex]?.textContent || "";
+          state.mirror = /front|user|selfie/i.test(selectedLabel);
+        }
+
+        mediaStream = await navigator.mediaDevices.getUserMedia({ video: videoConstraints, audio: false });
+        videoLeft.srcObject = mediaStream;
+        videoRight.srcObject = mediaStream;
+        videoLeft.classList.toggle("mirrored", state.mirror);
+        videoRight.classList.toggle("mirrored", state.mirror);
+
+        await videoLeft.play();
+        videoRight.play().catch(() => {});
+
+        setupStatus.textContent = "Cargando modelo IA de manos (MediaPipe)…";
+        await initHandLandmarker();
+
+        if (navigator.getBattery) {
+          navigator.getBattery().then((b) => {
+            const updateBat = () => {
+              state.batteryText = `${Math.round(b.level * 100)}%`;
+              document.querySelectorAll("[data-bat]").forEach((el) => (el.textContent = state.batteryText));
+            };
+            updateBat();
+            b.addEventListener("levelchange", updateBat);
+          }).catch(() => {});
+        }
+
+        setupGyroscope();
+        renderStages();
+
+        try {
+          if (document.documentElement.requestFullscreen) {
+            await document.documentElement.requestFullscreen();
+          }
+          if (screen.orientation && screen.orientation.lock) {
+            await screen.orientation.lock("landscape");
+          }
+        } catch (_) {}
+
+        setupScreen.classList.add("hidden");
+        state.running = true;
+        setupStatus.textContent = "";
+        btnStart.disabled = false;
+        requestAnimationFrame(xrLoop);
+      } catch (err) {
+        console.error(err);
+        setupStatus.textContent = `Error: ${err.message || "Revisa permisos de cámara y HTTPS."}`;
+        btnStart.disabled = false;
+      }
+    }
+
+    function stopExperience() {
+      state.running = false;
+      stopAmbientAudio();
+      if (mediaStream) {
+        mediaStream.getTracks().forEach((t) => t.stop());
+        mediaStream = null;
+      }
+      if (document.fullscreenElement && document.exitFullscreen) {
+        document.exitFullscreen().catch(() => {});
+      }
+      setupScreen.classList.remove("hidden");
+    }
+
+    btnStart.addEventListener("click", startExperience);
+  </script>
+</body>
+</html>
