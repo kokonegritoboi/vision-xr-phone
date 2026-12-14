@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#000000" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <title>VISION-XR // PUBLIC ACCESS TERMINAL v8.1</title>
+  <title>VISION-XR // PUBLIC ACCESS TERMINAL v8.2</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=JetBrains+Mono:wght@400;600;700&family=Plus+Jakarta+Sans:wght@500;700;800&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet" />
@@ -885,13 +885,23 @@
     }
 
     .xr-cursor.gaze-mode {
-      width: 24px;
-      height: 24px;
-      margin-left: -12px;
-      margin-top: -12px;
+      width: 26px;
+      height: 26px;
+      margin-left: -13px;
+      margin-top: -13px;
       border: 2px solid var(--volt);
-      background: rgba(200, 255, 0, 0.10);
-      border-radius: 50%;
+      background: conic-gradient(var(--volt) var(--dwell, 0deg), rgba(200, 255, 0, 0.10) 0deg);
+      border-radius: 50% !important;
+      transition: transform 0.08s linear;
+    }
+
+    .xr-cursor.gaze-mode.dwelling {
+      width: 32px;
+      height: 32px;
+      margin-left: -16px;
+      margin-top: -16px;
+      border-color: #ffffff;
+      box-shadow: 0 0 14px var(--volt);
     }
 
     .xr-cursor.gaze-mode::after {
@@ -1250,7 +1260,23 @@
       handPrevPalmX: 0,
       handPrevPalmY: 0,
       handIntentFrames: 0,
-      gazeMode: false,
+      gazeMode: true,
+      gazeDwell: {
+        key: "",
+        since: 0,
+        lastClickAt: 0,
+        flashUntil: 0,
+        dragStillSince: 0,
+        lastDragYaw: 0,
+        lastDragPitch: 0
+      },
+      camFocus: {
+        step: 0,
+        label: "AF",
+        hasManual: false,
+        minDist: 0.1,
+        maxDist: 10
+      },
       theme: (localStorage.getItem("vxr_theme") === "m3" ? "m3" : "volt"),
       lastHandSeenAt: 0,
       thermal: {
@@ -2459,6 +2485,41 @@
       if (ts) ts.value = state.theme;
     }
 
+    async function applyCameraFocusStep(stepIdx) {
+      if (!mediaStream) return;
+      const vTrack = mediaStream.getVideoTracks()[0];
+      if (!vTrack || !vTrack.applyConstraints) return;
+      const cf = state.camFocus;
+      cf.step = stepIdx % 4;
+      try {
+        if (cf.step === 0 || !cf.hasManual) {
+          // Force hardware AF snap: brief single-shot then continuous
+          cf.label = "AF";
+          try { await vTrack.applyConstraints({ advanced: [{ focusMode: "single-shot" }] }); } catch (_) {}
+          await new Promise((r) => setTimeout(r, 120));
+          await vTrack.applyConstraints({ advanced: [{ focusMode: "continuous", exposureMode: "continuous" }] });
+          setHudText("🎯 ENFOQUE AUTO (AF RE-ENFOCADO)");
+        } else {
+          const span = Math.max(0.5, cf.maxDist - cf.minDist);
+          const presets = [
+            null,
+            { label: "CERCA", dist: Math.min(cf.maxDist, Math.max(cf.minDist, cf.minDist + span * 0.08)) },
+            { label: "MEDIO", dist: Math.min(cf.maxDist, Math.max(cf.minDist, cf.minDist + span * 0.35)) },
+            { label: "LEJOS", dist: cf.maxDist }
+          ];
+          const p = presets[cf.step];
+          cf.label = p.label;
+          await vTrack.applyConstraints({ advanced: [{ focusMode: "manual", focusDistance: Number(p.dist.toFixed(2)) }] });
+          setHudText(`🎯 ENFOQUE ${p.label} (${p.dist.toFixed(2)})`);
+        }
+        playRadialBeep(760, 0.05);
+      } catch (_) {
+        cf.label = "AF";
+        setHudText("🎯 ENFOQUE AUTO");
+      }
+      renderStages();
+    }
+
     function buildDockHTML() {
       return `
         <button type="button" class="xr-btn dock-btn ${state.isFullscreen ? "active" : ""}" data-action="toggle-fs">⛶ Full</button>
@@ -2473,9 +2534,8 @@
         <button type="button" class="xr-btn dock-btn ${state.windows.notes.visible ? "active" : ""}" data-action="toggle-win" data-val="notes">Notas</button>
         <button type="button" class="xr-btn dock-btn ${state.windows.gemini.visible ? "active" : ""}" data-action="toggle-win" data-val="gemini">✨ Gemini</button>
         <button type="button" class="xr-btn dock-btn ${state.theme === "m3" ? "active" : ""}" data-action="toggle-theme">${state.theme === "m3" ? "🎨 M3E" : "⚡ Volt"}</button>
-        <button type="button" class="xr-btn dock-btn ${state.gazeMode ? "active" : ""}" data-action="toggle-gaze">${state.gazeMode ? "👁️ Mirada" : "☝️ Dedo"}</button>
+        <button type="button" class="xr-btn dock-btn" data-action="cam-focus">🎯 ${state.camFocus.label}</button>
         <button type="button" class="xr-btn dock-btn ${state.orbRush.active ? "active" : ""}" data-action="toggle-orbs">◎ Orbes</button>
-        <button type="button" class="xr-btn dock-btn" data-action="cycle-pinch">Pinch:${state.pinchMode === "classic" ? "Clás" : (state.pinchMode === "balanced" ? "Bal" : "Est")}</button>
         <button type="button" class="xr-btn dock-btn ${state.handMenuEnabled ? "active" : ""}" data-action="toggle-hand-menu">◎ Menú</button>
         <button type="button" class="xr-btn dock-btn ${state.showSkeleton ? "active" : ""}" data-action="toggle-skel">🦴 Esq</button>
         <button type="button" class="xr-btn dock-btn ${state.showDebug ? "active" : ""}" data-action="toggle-debug">Debug</button>
@@ -2694,10 +2754,8 @@
           setHudText(state.theme === "m3" ? "🎨 MATERIAL 3 EXPRESSIVE" : "⚡ MARATHON ACID-VOLT");
           renderStages();
           break;
-        case "toggle-gaze":
-          state.gazeMode = !state.gazeMode;
-          setHudText(state.gazeMode ? "👁️ MIRADA + PINCH ACTIVO" : "☝️ MODO DEDO ÍNDICE");
-          renderStages();
+        case "cam-focus":
+          applyCameraFocusStep(state.camFocus.step + 1);
           break;
         case "toggle-orbs":
           toggleOrbRush();
@@ -2976,250 +3034,205 @@
       setHoverEls(matched);
     }
 
+    function setGazeDwellVisual(deg, dwelling, flash) {
+      const degStr = `${Math.round(deg)}deg`;
+      cursorLeft.style.setProperty("--dwell", degStr);
+      cursorLeft.classList.toggle("dwelling", dwelling);
+      cursorLeft.classList.toggle("tapping", flash);
+      if (state.mode === "sbs") {
+        cursorRight.style.setProperty("--dwell", degStr);
+        cursorRight.classList.toggle("dwelling", dwelling);
+        cursorRight.classList.toggle("tapping", flash);
+      }
+    }
+
     function processPointerInteraction() {
+      const now = performance.now();
       const eyeRect = perfCache.eyeRect || eyeLeft.getBoundingClientRect();
       const eyeW = perfCache.eyeW || 1;
       const eyeH = perfCache.eyeH || 1;
       const scaleRatioX = eyeRect.width / eyeW;
       const scaleRatioY = eyeRect.height / eyeH;
-      const ptrX = state.gazeMode ? (eyeW * 0.5) : state.smoothPxX;
-      const ptrY = state.gazeMode ? (eyeH * 0.5) : state.smoothPxY;
+      const ptrX = eyeW * 0.5;
+      const ptrY = eyeH * 0.5;
       const px = eyeRect.left + ptrX * scaleRatioX;
       const py = eyeRect.top + ptrY * scaleRatioY;
-
       const cX = Math.round(ptrX);
       const cY = Math.round(ptrY);
-      const showPrimaryCursor = state.gazeMode || state.handDetected;
+
+      const gd = state.gazeDwell;
+      const flash = now < gd.flashUntil;
+      const hideGaze = state.palmMenu.visible;
+
       cursorLeft.style.transform = `translate3d(${cX}px, ${cY}px, 0)`;
-      const standby = !state.gazeMode && state.handDetected && !state.handIntentActive;
-      const isTappingFlash = performance.now() < state.indexTap.flashUntil;
-      cursorLeft.classList.toggle("visible", showPrimaryCursor);
-      cursorLeft.classList.toggle("gaze-mode", state.gazeMode);
-      cursorLeft.classList.toggle("standby", standby);
-      cursorLeft.classList.toggle("pinching", state.isPinching && !standby);
-      cursorLeft.classList.toggle("tapping", isTappingFlash);
+      cursorLeft.classList.toggle("visible", !hideGaze);
+      cursorLeft.classList.toggle("gaze-mode", true);
+      cursorLeft.classList.remove("standby", "pinching");
       if (state.mode === "sbs") {
         cursorRight.style.transform = `translate3d(${cX}px, ${cY}px, 0)`;
-        cursorRight.classList.toggle("visible", showPrimaryCursor);
-        cursorRight.classList.toggle("gaze-mode", state.gazeMode);
-        cursorRight.classList.toggle("standby", standby);
-        cursorRight.classList.toggle("pinching", state.isPinching && !standby);
-        cursorRight.classList.toggle("tapping", isTappingFlash);
+        cursorRight.classList.toggle("visible", !hideGaze);
+        cursorRight.classList.toggle("gaze-mode", true);
+        cursorRight.classList.remove("standby", "pinching");
       }
-      const showSec = state.secHandVisible && !state.handMenu.open;
-      const sX = Math.round(state.secPxX);
-      const sY = Math.round(state.secPxY);
-      cursorLeft2.style.transform = `translate3d(${sX}px, ${sY}px, 0)`;
-      cursorLeft2.classList.toggle("visible", showSec);
-      cursorLeft2.classList.toggle("pinching", state.secPinching);
-      if (state.mode === "sbs") {
-        cursorRight2.style.transform = `translate3d(${sX}px, ${sY}px, 0)`;
-        cursorRight2.classList.toggle("visible", showSec);
-        cursorRight2.classList.toggle("pinching", state.secPinching);
-      }
+      cursorLeft2.classList.remove("visible", "pinching");
+      if (state.mode === "sbs") cursorRight2.classList.remove("visible", "pinching");
 
-      if ((!state.handDetected && !state.gazeMode) || state.handMenu.open || state.twoHandScale.active || state.palmMenu.visible) {
-        if (state.handMenu.open || state.twoHandScale.active || state.palmMenu.visible) {
-          cursorLeft.classList.remove("visible", "pinching");
-          if (state.mode === "sbs") cursorRight.classList.remove("visible", "pinching");
-          clearHoverHighlights();
-          wasPinching = false;
-          return;
-        }
-        if (state.draggingWin || state.draggingAnchorId || state.draggingSpawnId) {
-          document.querySelectorAll(".dragging").forEach((el) => el.classList.remove("dragging"));
-        }
-        state.draggingWin = null;
-        state.draggingAnchorId = null;
-        state.draggingSpawnId = null;
-        state.draw.currentStroke = null;
-        wasPinching = false;
+      if (hideGaze) {
+        gd.key = "";
+        setGazeDwellVisual(0, false, false);
         clearHoverHighlights();
         return;
       }
 
+      // Gaze-based window/object relocation (look still for 850ms to drop)
       if (state.draggingWin || state.draggingAnchorId || state.draggingSpawnId) {
-        if (state.isPinching) {
-          const headDeltaYaw = shortestAngleDelta(state.gyro.relYaw, state.dragStartHeadYaw);
-          const headDeltaPitch = state.gyro.relPitch - state.dragStartHeadPitch;
-          const handDeltaYaw = (state.smoothPxX - state.dragStartPxX) / FOV_PX_PER_DEG;
-          const handDeltaPitch = -(state.smoothPxY - state.dragStartPxY) / FOV_PX_PER_DEG;
+        const headDeltaYaw = shortestAngleDelta(state.gyro.relYaw, state.dragStartHeadYaw);
+        const headDeltaPitch = state.gyro.relPitch - state.dragStartHeadPitch;
+        const newYaw = Number(shortestAngleDelta(state.dragStartYaw + headDeltaYaw, 0).toFixed(1));
+        const newPitch = Number(Math.max(-60, Math.min(60, state.dragStartPitch + headDeltaPitch)).toFixed(1));
 
-          const newYaw = Number(shortestAngleDelta(state.dragStartYaw + headDeltaYaw + handDeltaYaw, 0).toFixed(1));
-          const newPitch = Number(Math.max(-60, Math.min(60, state.dragStartPitch + headDeltaPitch + handDeltaPitch)).toFixed(1));
-
-          if (state.draggingWin) {
-            state.windows[state.draggingWin].worldYaw = newYaw;
-            state.windows[state.draggingWin].worldPitch = newPitch;
+        if (state.draggingWin) {
+          state.windows[state.draggingWin].worldYaw = newYaw;
+          state.windows[state.draggingWin].worldPitch = newPitch;
+          for (let i = 0; i < state.dragEls.length; i++) {
+            state.dragEls[i].dataset.worldYaw = newYaw;
+            state.dragEls[i].dataset.worldPitch = newPitch;
+          }
+        } else if (state.draggingSpawnId) {
+          const sp = state.spawnedObjs.find((o) => String(o.id) === String(state.draggingSpawnId));
+          if (sp) {
+            sp.worldYaw = newYaw;
+            sp.worldPitch = newPitch;
             for (let i = 0; i < state.dragEls.length; i++) {
-              const el = state.dragEls[i];
-              el.dataset.worldYaw = newYaw;
-              el.dataset.worldPitch = newPitch;
-            }
-          } else if (state.draggingSpawnId) {
-            const sp = state.spawnedObjs.find((o) => String(o.id) === String(state.draggingSpawnId));
-            if (sp) {
-              sp.worldYaw = newYaw;
-              sp.worldPitch = newPitch;
-              for (let i = 0; i < state.dragEls.length; i++) {
-                state.dragEls[i].dataset.worldYaw = newYaw;
-                state.dragEls[i].dataset.worldPitch = newPitch;
-              }
-            }
-          } else if (state.draggingAnchorId) {
-            const anc = state.anchors.find((a) => String(a.id) === String(state.draggingAnchorId));
-            if (anc) {
-              anc.worldYaw = Math.round(newYaw);
-              anc.worldPitch = Math.round(newPitch);
-              for (let i = 0; i < state.dragEls.length; i++) {
-                state.dragEls[i].dataset.worldYaw = anc.worldYaw;
-                state.dragEls[i].dataset.worldPitch = anc.worldPitch;
-              }
-              for (let i = 0; i < state.dragCoordEls.length; i++) {
-                state.dragCoordEls[i].textContent = `${anc.worldYaw}° · ${anc.worldPitch}°`;
-              }
+              state.dragEls[i].dataset.worldYaw = newYaw;
+              state.dragEls[i].dataset.worldPitch = newPitch;
             }
           }
-        } else {
-          for (let i = 0; i < state.dragEls.length; i++) state.dragEls[i].classList.remove("dragging");
-          state.dragEls = [];
-          state.dragCoordEls = [];
-          state.draggingWin = null;
-          state.draggingAnchorId = null;
-          state.draggingSpawnId = null;
+        } else if (state.draggingAnchorId) {
+          const anc = state.anchors.find((a) => String(a.id) === String(state.draggingAnchorId));
+          if (anc) {
+            anc.worldYaw = Math.round(newYaw);
+            anc.worldPitch = Math.round(newPitch);
+            for (let i = 0; i < state.dragEls.length; i++) {
+              state.dragEls[i].dataset.worldYaw = anc.worldYaw;
+              state.dragEls[i].dataset.worldPitch = anc.worldPitch;
+            }
+          }
         }
-        wasPinching = state.isPinching;
+
+        const movedHead = Math.abs(shortestAngleDelta(state.gyro.relYaw, gd.lastDragYaw)) > 1.8 || Math.abs(state.gyro.relPitch - gd.lastDragPitch) > 1.8;
+        if (movedHead) {
+          gd.lastDragYaw = state.gyro.relYaw;
+          gd.lastDragPitch = state.gyro.relPitch;
+          gd.dragStillSince = now;
+          setGazeDwellVisual(0, false, false);
+        } else {
+          const dropPct = Math.min(1, (now - gd.dragStillSince) / 850);
+          setGazeDwellVisual(dropPct * 360, true, false);
+          if (dropPct >= 1) {
+            for (let i = 0; i < state.dragEls.length; i++) state.dragEls[i].classList.remove("dragging");
+            state.dragEls = [];
+            state.dragCoordEls = [];
+            state.draggingWin = null;
+            state.draggingAnchorId = null;
+            state.draggingSpawnId = null;
+            gd.lastClickAt = now + 450;
+            gd.flashUntil = now + 180;
+            setGazeDwellVisual(0, false, true);
+            playRadialBeep(620, 0.055);
+            setHudText("✓ POSICIÓN FIJADA");
+          }
+        }
         return;
       }
 
-      const hitNow = performance.now();
-      const pinchChanged = state.isPinching !== wasPinching;
-      const tapPending = state.indexTap.tapImpulse || (state.indexTap.hoverKey !== "" && hitNow - perfCache.lastHitTime >= 45);
-      const moved = Math.abs(px - perfCache.lastHitPxX) > 3.5 || Math.abs(py - perfCache.lastHitPxY) > 3.5;
-      if (!pinchChanged && !tapPending && (!moved || (hitNow - perfCache.lastHitTime < 45))) {
+      if (now - perfCache.lastHitTime < 42) {
+        if (gd.key) {
+          const isDragTarget = gd.key.startsWith("drag:");
+          const dur = isDragTarget ? 740 : 620;
+          const pct = Math.min(1, (now - gd.since) / dur);
+          setGazeDwellVisual(pct * 360, true, flash);
+        } else {
+          setGazeDwellVisual(0, false, flash);
+        }
         return;
       }
-      perfCache.lastHitTime = hitNow;
-      perfCache.lastHitPxX = px;
-      perfCache.lastHitPxY = py;
+      perfCache.lastHitTime = now;
+
       const el = document.elementFromPoint(px, py);
       clearHoverHighlights();
 
-      if (el && el.dataset && el.dataset.drawPad) {
-        const r = el.getBoundingClientRect();
-        const nx = Math.max(0, Math.min(1, (px - r.left) / r.width));
-        const ny = Math.max(0, Math.min(1, (py - r.top) / r.height));
-        if (state.isPinching) {
-          if (!state.draw.currentStroke) {
-            state.draw.currentStroke = { color: state.draw.color, pts: [{ x: nx, y: ny }] };
-            state.draw.strokes.push(state.draw.currentStroke);
-          } else {
-            state.draw.currentStroke.pts.push({ x: nx, y: ny });
-          }
-          redrawAirCanvas();
-        } else {
-          state.draw.currentStroke = null;
-        }
-        wasPinching = state.isPinching;
-        return;
-      } else {
-        state.draw.currentStroke = null;
-      }
-
-      const headerWin = (el && !el.closest("[data-action]") && el.closest(".win-header")) ? el.closest(".xr-window[data-win]") : null;
-      const dragBar = (el && el.closest("[data-drag]")) || (headerWin ? { dataset: { drag: headerWin.dataset.win } } : null);
-      if (dragBar) {
-        const winKey = dragBar.dataset.drag;
-        setHoverEls(document.querySelectorAll(`[data-drag="${winKey}"]`));
-        if (state.isPinching && !wasPinching) {
-          state.draggingWin = winKey;
-          state.dragEls = Array.from(document.querySelectorAll(`.xr-window[data-win="${winKey}"]`));
-          state.dragEls.forEach((el) => el.classList.add("dragging"));
-          state.dragStartYaw = state.windows[winKey].worldYaw;
-          state.dragStartPitch = state.windows[winKey].worldPitch;
-          state.dragStartHeadYaw = state.gyro.relYaw;
-          state.dragStartHeadPitch = state.gyro.relPitch;
-          state.dragStartPxX = state.smoothPxX;
-          state.dragStartPxY = state.smoothPxY;
-        }
-        wasPinching = state.isPinching;
-        return;
-      }
-
-      const dragSpawnEl = el && !el.closest("[data-action]") && el.closest("[data-drag-spawn]");
-      if (dragSpawnEl) {
-        const spId = dragSpawnEl.dataset.dragSpawn;
-        if (state.isPinching && !wasPinching) {
-          const sp = state.spawnedObjs.find((o) => String(o.id) === String(spId));
-          if (sp) {
-            state.draggingSpawnId = sp.id;
-            state.dragEls = Array.from(document.querySelectorAll(`.xr-spawn-obj[data-spawn-id="${sp.id}"]`));
-            state.dragEls.forEach((e) => e.classList.add("dragging"));
-            state.dragStartYaw = sp.worldYaw;
-            state.dragStartPitch = sp.worldPitch;
-            state.dragStartHeadYaw = state.gyro.relYaw;
-            state.dragStartHeadPitch = state.gyro.relPitch;
-            state.dragStartPxX = state.smoothPxX;
-            state.dragStartPxY = state.smoothPxY;
-          }
-        }
-        wasPinching = state.isPinching;
-        return;
-      }
-
-      const dragAnchorBar = el && el.closest("[data-drag-anchor]");
-      if (dragAnchorBar) {
-        const ancId = dragAnchorBar.dataset.dragAnchor;
-        setHoverEls(document.querySelectorAll(`[data-drag-anchor="${ancId}"]`));
-        if (state.isPinching && !wasPinching) {
-          const anc = state.anchors.find((a) => String(a.id) === String(ancId));
-          if (anc) {
-            state.draggingAnchorId = anc.id;
-            state.dragEls = Array.from(document.querySelectorAll(`.xr-anchor-obj[data-anchor-id="${anc.id}"]`));
-            state.dragCoordEls = state.dragEls.map((el) => el.querySelector(".anchor-coords")).filter(Boolean);
-            state.dragEls.forEach((el) => el.classList.add("dragging"));
-            state.dragStartYaw = anc.worldYaw;
-            state.dragStartPitch = anc.worldPitch;
-            state.dragStartHeadYaw = state.gyro.relYaw;
-            state.dragStartHeadPitch = state.gyro.relPitch;
-            state.dragStartPxX = state.smoothPxX;
-            state.dragStartPxY = state.smoothPxY;
-          }
-        }
-        wasPinching = state.isPinching;
-        return;
-      }
-
+      // 1. Clickable buttons (dock, close X, apps, orbs, audio, notes, Gemini)
       const actionBtn = el && el.closest("[data-action]");
-      cursorLeft.classList.toggle("hover-btn", Boolean(actionBtn));
-      if (state.mode === "sbs") cursorRight.classList.toggle("hover-btn", Boolean(actionBtn));
       if (actionBtn) {
         const act = actionBtn.dataset.action;
         const val = actionBtn.dataset.val || "";
         const id = actionBtn.dataset.id || "";
-        const btnKey = `${act}|${val}|${id}`;
+        const btnKey = `act:${act}|${val}|${id}`;
         highlightMatchingButtons(act, val, id);
-        const tapSt = state.indexTap;
-        if (tapSt.hoverKey !== btnKey) {
-          tapSt.hoverKey = btnKey;
-          tapSt.hoverSince = hitNow;
+
+        if (now < gd.lastClickAt) {
+          setGazeDwellVisual(0, false, flash);
+          return;
         }
-        const pinchClick = state.isPinching && !wasPinching;
-        const canTap = !state.gazeMode && !state.isPinching && state.handIntentActive && (hitNow - tapSt.lastClickAt > 520);
-        const fingerClick = canTap && (tapSt.tapImpulse || (hitNow - tapSt.hoverSince >= 380));
-        if (pinchClick || fingerClick) {
-          tapSt.lastClickAt = hitNow;
-          tapSt.flashUntil = hitNow + 180;
-          tapSt.hoverKey = "";
-          tapSt.tapImpulse = false;
-          playRadialBeep(act === "toggle-win" || act === "del-spawn" ? 560 : 860, 0.045);
-          triggerAction(act, val, id);
+        if (gd.key !== btnKey) {
+          gd.key = btnKey;
+          gd.since = now;
+          setGazeDwellVisual(10, true, flash);
+        } else {
+          const pct = Math.min(1, (now - gd.since) / 620);
+          setGazeDwellVisual(pct * 360, true, flash);
+          if (pct >= 1) {
+            gd.key = "";
+            gd.lastClickAt = now + 920;
+            gd.flashUntil = now + 190;
+            setGazeDwellVisual(0, false, true);
+            playRadialBeep(act === "toggle-win" || act === "del-spawn" ? 560 : 880, 0.05);
+            triggerAction(act, val, id);
+          }
         }
-      } else {
-        state.indexTap.hoverKey = "";
+        return;
       }
 
-      wasPinching = state.isPinching;
+      // 2. Window header / drag bar (stare 740ms to pick up and move with your head)
+      const headerWin = (el && !el.closest("[data-action]") && el.closest(".win-header")) ? el.closest(".xr-window[data-win]") : null;
+      const dragBar = (el && el.closest("[data-drag]")) || (headerWin ? { dataset: { drag: headerWin.dataset.win } } : null);
+      if (dragBar) {
+        const winKey = dragBar.dataset.drag;
+        const dKey = `drag:win:${winKey}`;
+        setHoverEls(document.querySelectorAll(`[data-drag="${winKey}"]`));
+        if (now < gd.lastClickAt) {
+          setGazeDwellVisual(0, false, flash);
+          return;
+        }
+        if (gd.key !== dKey) {
+          gd.key = dKey;
+          gd.since = now;
+          setGazeDwellVisual(10, true, flash);
+        } else {
+          const pct = Math.min(1, (now - gd.since) / 740);
+          setGazeDwellVisual(pct * 360, true, flash);
+          if (pct >= 1) {
+            gd.key = "";
+            gd.dragStillSince = now + 600;
+            gd.lastDragYaw = state.gyro.relYaw;
+            gd.lastDragPitch = state.gyro.relPitch;
+            state.draggingWin = winKey;
+            state.dragEls = Array.from(document.querySelectorAll(`.xr-window[data-win="${winKey}"]`));
+            state.dragEls.forEach((e) => e.classList.add("dragging"));
+            state.dragStartYaw = state.windows[winKey].worldYaw;
+            state.dragStartPitch = state.windows[winKey].worldPitch;
+            state.dragStartHeadYaw = state.gyro.relYaw;
+            state.dragStartHeadPitch = state.gyro.relPitch;
+            playRadialBeep(720, 0.06);
+            setHudText("◎ MOVIENDO · QUIETO PARA SOLTAR");
+          }
+        }
+        return;
+      }
+
+      gd.key = "";
+      setGazeDwellVisual(0, false, flash);
     }
 
     const HAND_LINKS = [
@@ -4193,7 +4206,7 @@
       if (window._stepGyroFrame) window._stepGyroFrame();
       projectWorldElements(false);
 
-      if (state.gazeMode && !state.handDetected) processPointerInteraction();
+      processPointerInteraction();
       if (handLandmarker && videoLeft.readyState >= 2 && videoLeft.currentTime !== lastVideoTime) {
         lastVideoTime = videoLeft.currentTime;
         const noHandMs = state.lastHandSeenAt ? (now - state.lastHandSeenAt) : 0;
@@ -4311,37 +4324,13 @@
               state.smoothPxY += (targetPxY - state.smoothPxY) * alpha;
             }
 
+            // v8.2: Pinch eliminado por completo — clic por mirada fija (Gaze & Dwell) + menú táctil en palma
             const intentOk = evaluateHandIntent(lm, vw, vh);
-            if (!state.isPinching) {
-              state.pinchReleaseFrames = 0;
-              if (intentOk && pinch.wantsPinch) {
-                state.pinchHoldFrames++;
-                if (state.pinchHoldFrames >= pinch.prof.startFrames) {
-                  state.isPinching = true;
-                  state.pinchHoldFrames = 0;
-                }
-              } else {
-                state.pinchHoldFrames = 0;
-              }
-            } else {
-              state.pinchHoldFrames = 0;
-              if (pinch.wantsRelease) {
-                state.pinchReleaseFrames++;
-                if (state.pinchReleaseFrames >= pinch.prof.endFrames) {
-                  state.isPinching = false;
-                  state.pinchReleaseFrames = 0;
-                }
-              } else {
-                state.pinchReleaseFrames = 0;
-              }
-            }
+            state.isPinching = false;
+            state.secPinching = false;
 
-            if (!state.scan.active && !state.gemini.loading && !state.gemini.listening && !state.handMenu.open && now > state.handMenu.lastTriggerUntil) {
-              setHudText(
-                state.isRecording
-                  ? (state.isPinching ? "● REC · Pinch" : `● REC · ${numDet}M OK`)
-                  : (state.isPinching ? "● PINCH" : (intentOk ? `● ACTIVO · ${numDet}M` : "○ STANDBY"))
-              );
+            if (!state.scan.active && !state.gemini.loading && !state.gemini.listening && !state.draggingWin && !state.orbRush.active) {
+              setHudText(state.palmMenu.visible ? "✋ MENÚ EN PALMA" : `👁️ MIRADA · ${numDet}M`);
             }
             drawHandOverlay(smoothedHands);
 
@@ -4352,8 +4341,8 @@
               if (fg1.isFist && !fg0.isFist) menuHandIdx = 1;
               else if (fg0.isFist) menuHandIdx = 0;
             }
-            const isScaling2H = updateTwoHandScaling(smoothedHands, handPinches, vw, vh, cw, ch);
-            const isPalmPoke = !isScaling2H && updatePalmTouchMenu(smoothedHands, worldHands, vw, vh, cw, ch, now);
+            const isScaling2H = false;
+            const isPalmPoke = updatePalmTouchMenu(smoothedHands, worldHands, vw, vh, cw, ch, now);
             if (!isScaling2H && !isPalmPoke && state.handMenu.dirtyCanvas) {
               clearHandMenuCanvases();
             }
@@ -4462,8 +4451,20 @@
         mediaStream = await navigator.mediaDevices.getUserMedia({ video: videoConstraints, audio: false });
         try {
           const vTrack = mediaStream.getVideoTracks()[0];
-          if (vTrack && vTrack.applyConstraints) {
-            await vTrack.applyConstraints({ advanced: [{ focusMode: "continuous", exposureMode: "continuous" }] });
+          if (vTrack) {
+            const caps = vTrack.getCapabilities ? vTrack.getCapabilities() : {};
+            if (caps.focusDistance && typeof caps.focusDistance.min === "number" && typeof caps.focusDistance.max === "number") {
+              state.camFocus.hasManual = true;
+              state.camFocus.minDist = caps.focusDistance.min;
+              state.camFocus.maxDist = caps.focusDistance.max;
+            }
+            const adv = { focusMode: "continuous", exposureMode: "continuous" };
+            if (caps.sharpness && typeof caps.sharpness.max === "number") {
+              adv.sharpness = caps.sharpness.max;
+            }
+            if (vTrack.applyConstraints) {
+              await vTrack.applyConstraints({ advanced: [adv] });
+            }
           }
         } catch (_) {}
         videoLeft.srcObject = mediaStream;
