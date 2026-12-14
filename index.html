@@ -6,10 +6,10 @@
   <meta name="theme-color" content="#000000" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <title>VISION-XR // PUBLIC ACCESS TERMINAL v8.0</title>
+  <title>VISION-XR // PUBLIC ACCESS TERMINAL v8.1</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=JetBrains+Mono:wght@400;600;700&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=JetBrains+Mono:wght@400;600;700&family=Plus+Jakarta+Sans:wght@500;700;800&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet" />
   <style>
     :root {
       --volt: #C8FF00;
@@ -33,7 +33,168 @@
       user-select: none;
       -webkit-user-select: none;
       -webkit-tap-highlight-color: transparent;
+    }
+
+    body:not(.theme-m3) * {
       border-radius: 0 !important;
+    }
+
+    /* ==================== MATERIAL 3 EXPRESSIVE (GOOGLE M3E) THEME ==================== */
+    body.theme-m3 {
+      --volt: #D0BCFF;
+      --volt-dim: rgba(208, 188, 255, 0.22);
+      --volt-mid: rgba(208, 188, 255, 0.62);
+      --void: #141218;
+      --panel: rgba(29, 27, 32, 0.90);
+      --panel-solid: #211F26;
+      --ink: #E6E0E9;
+      --muted: #CAC4D0;
+      --danger: #F2B8B5;
+      --font-mono: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+      --font-display: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+      --font-pixel: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+      text-transform: none;
+      letter-spacing: 0.01em;
+    }
+
+    body.theme-m3 #setup-screen {
+      background: radial-gradient(circle at 20% 15%, rgba(208, 188, 255, 0.16), transparent 52%),
+                  radial-gradient(circle at 82% 85%, rgba(239, 184, 200, 0.14), transparent 50%),
+                  #141218;
+    }
+
+    body.theme-m3 .setup-card {
+      border-radius: 28px;
+      border: 1px solid rgba(208, 188, 255, 0.28);
+      background: #1D1B20;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
+      overflow: hidden;
+    }
+
+    body.theme-m3 .term-top-bar {
+      background: #2B2930;
+      color: #E6E0E9;
+      border-bottom: 1px solid rgba(208, 188, 255, 0.18);
+    }
+
+    body.theme-m3 select,
+    body.theme-m3 input[type="password"],
+    body.theme-m3 input[type="text"],
+    body.theme-m3 .mode-btn {
+      border-radius: 18px;
+      background: #2B2930;
+      border: 1px solid rgba(208, 188, 255, 0.24);
+      color: #E6E0E9;
+    }
+
+    body.theme-m3 .mode-btn.active {
+      background: #4F378B;
+      border-color: #D0BCFF;
+      color: #EADDFF;
+    }
+
+    body.theme-m3 #btn-start {
+      border-radius: 999px;
+      background: linear-gradient(135deg, #D0BCFF, #EFB8C8);
+      color: #381E72;
+      font-weight: 800;
+      border: none;
+      transition: transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    body.theme-m3 .visor-bezel g {
+      stroke: #D0BCFF !important;
+      opacity: 0.28;
+    }
+
+    body.theme-m3 .visor-bezel circle[fill="#C8FF00"] {
+      fill: #EFB8C8 !important;
+    }
+
+    body.theme-m3 .xr-window {
+      border-radius: 26px;
+      background: rgba(29, 27, 32, 0.90);
+      border: 1.5px solid rgba(208, 188, 255, 0.34);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+    }
+
+    body.theme-m3 .win-header {
+      border-radius: 24px 24px 0 0;
+      background: rgba(43, 41, 48, 0.92);
+      border-bottom: 1px solid rgba(208, 188, 255, 0.16);
+    }
+
+    body.theme-m3 .xr-btn,
+    body.theme-m3 .dock-btn {
+      border-radius: 999px;
+      background: rgba(43, 41, 48, 0.92);
+      border: 1px solid rgba(208, 188, 255, 0.28);
+      color: #E6E0E9;
+      font-weight: 700;
+      transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1), background 0.18s ease;
+    }
+
+    body.theme-m3 .xr-btn.active,
+    body.theme-m3 .dock-btn.active,
+    body.theme-m3 .xr-btn.xr-hover {
+      background: #D0BCFF;
+      color: #381E72;
+      border-color: #EADDFF;
+    }
+
+    body.theme-m3 .hud-pill {
+      border-radius: 999px;
+      background: #D0BCFF;
+      color: #381E72;
+      border: none;
+      font-weight: 800;
+    }
+
+    body.theme-m3 .hud-sys-clock {
+      border-radius: 999px;
+      background: rgba(33, 31, 38, 0.92);
+      border: 1px solid rgba(208, 188, 255, 0.38);
+      color: #EADDFF;
+    }
+
+    body.theme-m3 .radar-bar {
+      border-radius: 999px;
+      background: rgba(33, 31, 38, 0.88);
+      border: 1px solid rgba(208, 188, 255, 0.36);
+    }
+
+    body.theme-m3 .radar-dot {
+      border-radius: 50%;
+      background: #D0BCFF;
+    }
+
+    body.theme-m3 .xr-dock {
+      border-radius: 26px;
+      background: rgba(29, 27, 32, 0.88);
+      border: 1px solid rgba(208, 188, 255, 0.26);
+      padding: 6px 8px;
+    }
+
+    body.theme-m3 .xr-cursor {
+      border-radius: 50%;
+      border-color: #D0BCFF;
+      background: rgba(208, 188, 255, 0.18);
+    }
+
+    body.theme-m3 .xr-cursor.pinching {
+      background: #EFB8C8;
+      border-color: #FFFFFF;
+    }
+
+    body.theme-m3 .xr-orb-target {
+      border-color: #D0BCFF;
+      background: radial-gradient(circle at 35% 35%, #FFFFFF, #D0BCFF 45%, #4F378B 100%);
+      color: #21005D;
+      box-shadow: 0 0 18px rgba(208, 188, 255, 0.65);
+    }
+
+    .cam-video {
+      filter: contrast(1.06) saturate(1.08);
     }
 
     html, body {
@@ -927,11 +1088,20 @@
       </div>
 
       <div class="field">
-        <label for="res-select">Rendimiento / Resolución de cámara</label>
+        <label for="res-select">Calidad de imagen / Resolución de cámara</label>
         <select id="res-select">
-          <option value="360">360p ULTRA (recomendado · máximo FPS estable)</option>
-          <option value="480">480p TURBO (balance nitidez / FPS)</option>
-          <option value="720">720p HD (más nitidez · más carga GPU)</option>
+          <option value="1080">1080p FULL HD (máxima nitidez)</option>
+          <option value="720" selected>720p HD (recomendado · nítido + fluido)</option>
+          <option value="480">480p TURBO (ahorro GPU)</option>
+          <option value="360">360p ULTRA (máximo FPS)</option>
+        </select>
+      </div>
+
+      <div class="field">
+        <label for="theme-select">Tema visual</label>
+        <select id="theme-select">
+          <option value="volt">⚡ Marathon Acid-Volt (táctico)</option>
+          <option value="m3">🎨 Material 3 Expressive (Google M3E)</option>
         </select>
       </div>
 
@@ -1081,6 +1251,7 @@
       handPrevPalmY: 0,
       handIntentFrames: 0,
       gazeMode: false,
+      theme: (localStorage.getItem("vxr_theme") === "m3" ? "m3" : "volt"),
       lastHandSeenAt: 0,
       thermal: {
         level: "COOL",
@@ -1436,6 +1607,12 @@
         });
         if (preferredId) cameraSelect.value = preferredId;
       } catch (_) {}
+    }
+    applyTheme(state.theme);
+    const _themeSelInit = document.getElementById("theme-select");
+    if (_themeSelInit) {
+      _themeSelInit.value = state.theme;
+      _themeSelInit.addEventListener("change", () => applyTheme(_themeSelInit.value));
     }
     populateCameras();
 
@@ -2247,6 +2424,41 @@
       `;
     }
 
+    function getThemePalette() {
+      if (state.theme === "m3") {
+        return {
+          accent: "#D0BCFF",
+          accentSoft: "rgba(208, 188, 255, 0.78)",
+          accentFill: "#D0BCFF",
+          onAccent: "#381E72",
+          secondary: "#EFB8C8",
+          surface: "rgba(33, 31, 38, 0.92)",
+          ink: "#E6E0E9",
+          radius: 14,
+          font: '"Plus Jakarta Sans", system-ui, sans-serif'
+        };
+      }
+      return {
+        accent: "#C8FF00",
+        accentSoft: "rgba(200, 255, 0, 0.72)",
+        accentFill: "#C8FF00",
+        onAccent: "#050606",
+        secondary: "#FFFFFF",
+        surface: "rgba(7, 8, 8, 0.90)",
+        ink: "#ECEEE8",
+        radius: 0,
+        font: '"JetBrains Mono", monospace'
+      };
+    }
+
+    function applyTheme(nextTheme) {
+      state.theme = nextTheme === "m3" ? "m3" : "volt";
+      document.body.classList.toggle("theme-m3", state.theme === "m3");
+      try { localStorage.setItem("vxr_theme", state.theme); } catch (_) {}
+      const ts = document.getElementById("theme-select");
+      if (ts) ts.value = state.theme;
+    }
+
     function buildDockHTML() {
       return `
         <button type="button" class="xr-btn dock-btn ${state.isFullscreen ? "active" : ""}" data-action="toggle-fs">⛶ Full</button>
@@ -2260,6 +2472,7 @@
         <button type="button" class="xr-btn dock-btn ${state.windows.audio.visible ? "active" : ""}" data-action="toggle-win" data-val="audio">Audio</button>
         <button type="button" class="xr-btn dock-btn ${state.windows.notes.visible ? "active" : ""}" data-action="toggle-win" data-val="notes">Notas</button>
         <button type="button" class="xr-btn dock-btn ${state.windows.gemini.visible ? "active" : ""}" data-action="toggle-win" data-val="gemini">✨ Gemini</button>
+        <button type="button" class="xr-btn dock-btn ${state.theme === "m3" ? "active" : ""}" data-action="toggle-theme">${state.theme === "m3" ? "🎨 M3E" : "⚡ Volt"}</button>
         <button type="button" class="xr-btn dock-btn ${state.gazeMode ? "active" : ""}" data-action="toggle-gaze">${state.gazeMode ? "👁️ Mirada" : "☝️ Dedo"}</button>
         <button type="button" class="xr-btn dock-btn ${state.orbRush.active ? "active" : ""}" data-action="toggle-orbs">◎ Orbes</button>
         <button type="button" class="xr-btn dock-btn" data-action="cycle-pinch">Pinch:${state.pinchMode === "classic" ? "Clás" : (state.pinchMode === "balanced" ? "Bal" : "Est")}</button>
@@ -2476,6 +2689,11 @@
           }
           break;
         }
+        case "toggle-theme":
+          applyTheme(state.theme === "m3" ? "volt" : "m3");
+          setHudText(state.theme === "m3" ? "🎨 MATERIAL 3 EXPRESSIVE" : "⚡ MARATHON ACID-VOLT");
+          renderStages();
+          break;
         case "toggle-gaze":
           state.gazeMode = !state.gazeMode;
           setHudText(state.gazeMode ? "👁️ MIRADA + PINCH ACTIVO" : "☝️ MODO DEDO ÍNDICE");
@@ -3015,7 +3233,8 @@
     function drawSkeletonOnContext(ctx, landmarks, vw, vh, cw, ch, mirror) {
       const pts = landmarks.map((lm) => mapLandmarkToEyePx(lm, vw, vh, cw, ch, mirror));
 
-      ctx.strokeStyle = state.isPinching ? "#C8FF00" : "rgba(200, 255, 0, 0.72)";
+      const pal = getThemePalette();
+      ctx.strokeStyle = state.isPinching ? pal.accent : pal.accentSoft;
       ctx.lineWidth = 2.2;
       ctx.lineCap = "round";
       HAND_LINKS.forEach(([a, b]) => {
@@ -3029,7 +3248,7 @@
       pts.forEach((p, idx) => {
         const isIndexTip = idx === 8;
         const isThumbPinch = idx === 4 && state.isPinching;
-        ctx.fillStyle = (isIndexTip || isThumbPinch) ? (state.isPinching ? "#FFFFFF" : "#C8FF00") : "rgba(200, 255, 0, 0.78)";
+        ctx.fillStyle = (isIndexTip || isThumbPinch) ? (state.isPinching ? pal.secondary : pal.accent) : pal.accentSoft;
         ctx.beginPath();
         ctx.arc(p.x, p.y, isIndexTip ? 5.5 : (isThumbPinch ? 4.5 : 2.6), 0, Math.PI * 2);
         ctx.fill();
@@ -3707,27 +3926,66 @@
       return true;
     }
 
+    const PALM_MENU_TILES = [
+      { kind: "action", act: "toggle-win", val: "audio", short: "♪", label: "AUDIO" },
+      { kind: "action", act: "toggle-win", val: "notes", short: "✎", label: "NOTAS" },
+      { kind: "action", act: "toggle-win", val: "gemini", short: "✦", label: "GEMINI" },
+      { kind: "action", act: "toggle-orbs", val: "", short: "◎", label: "ORBES" },
+      { kind: "spawn", presetIdx: 0, short: "◇", label: "CUBO" },
+      { kind: "spawn", presetIdx: 1, short: "○", label: "ORBE" }
+    ];
+
+    function roundRectPath(ctx, x, y, w, h, r) {
+      if (r <= 0) {
+        ctx.rect(x, y, w, h);
+        return;
+      }
+      const rr = Math.min(r, w * 0.5, h * 0.5);
+      ctx.moveTo(x + rr, y);
+      ctx.arcTo(x + w, y, x + w, y + h, rr);
+      ctx.arcTo(x + w, y + h, x, y + h, rr);
+      ctx.arcTo(x, y + h, x, y, rr);
+      ctx.arcTo(x, y, x + w, y, rr);
+      ctx.closePath();
+    }
+
     function updatePalmTouchMenu(smoothedHands, worldHands, vw, vh, cw, ch, now) {
       const pm = state.palmMenu;
-      if (smoothedHands.length < 2 || state.handMenu.open || state.twoHandScale.active || state.draggingWin || state.draggingSpawnId || state.draggingAnchorId) {
+      if (!state.handMenuEnabled || smoothedHands.length < 1 || state.twoHandScale.active || state.draggingWin || state.draggingSpawnId || state.draggingAnchorId) {
         if (pm.visible) {
           pm.visible = false;
           pm.hoverIdx = -1;
           pm.pokeProgress = 0;
-          if (!state.handMenu.open && !state.twoHandScale.active) clearHandMenuCanvases();
+          if (!state.twoHandScale.active) clearHandMenuCanvases();
         }
         return false;
       }
 
-      const fg0 = detectFingerStates(smoothedHands[0], worldHands[0], vw, vh);
-      const fg1 = detectFingerStates(smoothedHands[1], worldHands[1], vw, vh);
+      const fgs = smoothedHands.map((h, idx) => detectFingerStates(h, worldHands[idx], vw, vh));
+      // Relaxed open-palm detection: 3+ fingers open (not fist) so tilting the palm never flickers it off
+      const isPalmCandidate = (fg) => fg && !fg.isFist && fg.extendedCount >= 3;
 
-      // One hand open palm (4+ fingers extended) while the other hand is NOT a full open palm (pointing/poking!)
       let palmIdx = -1;
-      if (fg0.isOpenPalm && !fg1.isOpenPalm) palmIdx = 0;
-      else if (fg1.isOpenPalm && !fg0.isOpenPalm) palmIdx = 1;
+      if (smoothedHands.length === 1) {
+        if (isPalmCandidate(fgs[0]) && !state.isPinching) palmIdx = 0;
+      } else {
+        const p0 = isPalmCandidate(fgs[0]);
+        const p1 = isPalmCandidate(fgs[1]);
+        if (p0 && !p1) palmIdx = 0;
+        else if (p1 && !p0) palmIdx = 1;
+        else if (p0 && p1) {
+          // If both hands are open, keep the one with more extended fingers (or previous palm slot)
+          palmIdx = (fgs[1].extendedCount > fgs[0].extendedCount) ? 1 : 0;
+        }
+      }
 
-      if (palmIdx < 0) {
+      if (palmIdx >= 0) {
+        pm.lastPalmSeenAt = now;
+        pm.lastPalmIdx = palmIdx;
+      } else if (pm.visible && (now - (pm.lastPalmSeenAt || 0) < 380) && smoothedHands[pm.lastPalmIdx || 0]) {
+        // Brief grace window so menu doesn't flicker while poking
+        palmIdx = pm.lastPalmIdx || 0;
+      } else {
         if (pm.visible) {
           pm.visible = false;
           pm.hoverIdx = -1;
@@ -3737,9 +3995,9 @@
         return false;
       }
 
-      const pokeIdx = 1 - palmIdx;
+      const pokeIdx = smoothedHands.length >= 2 ? (1 - palmIdx) : -1;
       const palmLm = smoothedHands[palmIdx];
-      const pokeLm = smoothedHands[pokeIdx];
+      const pokeLm = pokeIdx >= 0 ? smoothedHands[pokeIdx] : null;
 
       const p0 = mapLandmarkToEyePx(palmLm[0], vw, vh, cw, ch, state.mirror);
       const p5 = mapLandmarkToEyePx(palmLm[5], vw, vh, cw, ch, state.mirror);
@@ -3753,26 +4011,30 @@
         pm.cx = tx; pm.cy = ty;
         pm.visible = true;
       } else {
-        pm.cx += (tx - pm.cx) * 0.28;
-        pm.cy += (ty - pm.cy) * 0.28;
+        pm.cx += (tx - pm.cx) * 0.25;
+        pm.cy += (ty - pm.cy) * 0.25;
       }
 
-      const pokeTip = mapLandmarkToEyePx(pokeLm[8], vw, vh, cw, ch, state.mirror);
+      const pokeTip = pokeLm ? mapLandmarkToEyePx(pokeLm[8], vw, vh, cw, ch, state.mirror) : null;
       const isSbs = state.mode === "sbs";
-      const sc = isSbs ? 0.78 : 1.0;
-      const tileW = 48 * sc, tileH = 38 * sc, gap = 6 * sc;
-      const totalW = tileW * 2 + gap, totalH = tileH * 2 + gap;
+      const sc = isSbs ? 0.80 : 1.04;
+      const cols = 3, rows = 2;
+      const tileW = 48 * sc, tileH = 36 * sc, gap = 6 * sc;
+      const totalW = tileW * cols + gap * (cols - 1);
+      const totalH = tileH * rows + gap * (rows - 1);
       const x0 = Math.max(10, Math.min(cw - totalW - 10, pm.cx - totalW * 0.5));
-      const y0 = Math.max(10, Math.min(ch - totalH - 10, pm.cy - totalH * 0.5));
+      const y0 = Math.max(12, Math.min(ch - totalH - 12, pm.cy - totalH * 0.5));
 
       let hitIdx = -1;
-      for (let i = 0; i < 4; i++) {
-        const col = i % 2, row = Math.floor(i / 2);
-        const rx = x0 + col * (tileW + gap);
-        const ry = y0 + row * (tileH + gap);
-        if (pokeTip.x >= rx - 6 && pokeTip.x <= rx + tileW + 6 && pokeTip.y >= ry - 6 && pokeTip.y <= ry + tileH + 6) {
-          hitIdx = i;
-          break;
+      if (pokeTip) {
+        for (let i = 0; i < PALM_MENU_TILES.length; i++) {
+          const col = i % cols, row = Math.floor(i / cols);
+          const rx = x0 + col * (tileW + gap);
+          const ry = y0 + row * (tileH + gap);
+          if (pokeTip.x >= rx - 7 && pokeTip.x <= rx + tileW + 7 && pokeTip.y >= ry - 7 && pokeTip.y <= ry + tileH + 7) {
+            hitIdx = i;
+            break;
+          }
         }
       }
 
@@ -3782,10 +4044,16 @@
           pm.pokeStartMs = now;
           pm.pokeProgress = 0;
         } else {
-          pm.pokeProgress = Math.min(1, (now - pm.pokeStartMs) / 220);
+          pm.pokeProgress = Math.min(1, (now - pm.pokeStartMs) / 170);
           if (pm.pokeProgress >= 1) {
-            spawnPalmObject(PALM_SPAWN_PRESETS[hitIdx], pm.cx, pm.cy);
-            pm.cooldownUntil = now + 950;
+            const tile = PALM_MENU_TILES[hitIdx];
+            if (tile.kind === "action") {
+              playRadialBeep(840, 0.055);
+              triggerAction(tile.act, tile.val, "");
+            } else {
+              spawnPalmObject(PALM_SPAWN_PRESETS[tile.presetIdx], pm.cx, pm.cy);
+            }
+            pm.cooldownUntil = now + 780;
             pm.hoverIdx = -1;
             pm.pokeProgress = 0;
           }
@@ -3795,45 +4063,67 @@
         pm.pokeProgress = 0;
       }
 
+      const pal = getThemePalette();
       state.handMenu.dirtyCanvas = true;
       const drawPalmTiles = (ctx, w, h) => {
         ctx.clearRect(0, 0, w, h);
         ctx.save();
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
-        for (let i = 0; i < 4; i++) {
-          const preset = PALM_SPAWN_PRESETS[i];
-          const col = i % 2, row = Math.floor(i / 2);
+
+        // Subtle backing pill behind palm menu
+        const pad = 6 * sc;
+        ctx.beginPath();
+        roundRectPath(ctx, x0 - pad, y0 - pad, totalW + pad * 2, totalH + pad * 2, pal.radius ? pal.radius + 4 : 0);
+        ctx.fillStyle = state.theme === "m3" ? "rgba(20, 18, 24, 0.72)" : "rgba(5, 6, 6, 0.68)";
+        ctx.fill();
+        ctx.strokeStyle = pal.accentSoft;
+        ctx.lineWidth = 1;
+        ctx.stroke();
+
+        for (let i = 0; i < PALM_MENU_TILES.length; i++) {
+          const tile = PALM_MENU_TILES[i];
+          const col = i % cols, row = Math.floor(i / cols);
           const rx = x0 + col * (tileW + gap);
           const ry = y0 + row * (tileH + gap);
           const hot = pm.hoverIdx === i;
-          ctx.fillStyle = hot ? "#C8FF00" : "rgba(7, 8, 8, 0.88)";
-          ctx.fillRect(rx, ry, tileW, tileH);
-          ctx.strokeStyle = hot ? "#FFFFFF" : "#C8FF00";
-          ctx.lineWidth = hot ? 2 : 1.2;
-          ctx.strokeRect(rx, ry, tileW, tileH);
+          const isAppOpen = tile.kind === "action" && tile.act === "toggle-win" && state.windows[tile.val] && state.windows[tile.val].visible;
+
+          ctx.beginPath();
+          roundRectPath(ctx, rx, ry, tileW, tileH, pal.radius ? 11 * sc : 0);
+          ctx.fillStyle = hot ? pal.accentFill : (isAppOpen ? (state.theme === "m3" ? "rgba(79, 55, 139, 0.92)" : "rgba(200, 255, 0, 0.22)") : pal.surface);
+          ctx.fill();
+          ctx.strokeStyle = hot ? "#FFFFFF" : pal.accent;
+          ctx.lineWidth = hot ? 2 : 1.15;
+          ctx.stroke();
 
           if (hot && pm.pokeProgress > 0.02) {
-            ctx.fillStyle = "rgba(255, 255, 255, 0.35)";
-            ctx.fillRect(rx, ry + tileH - 4 * sc, tileW * pm.pokeProgress, 4 * sc);
+            ctx.fillStyle = "rgba(255, 255, 255, 0.42)";
+            ctx.fillRect(rx + 2, ry + tileH - 4 * sc, (tileW - 4) * pm.pokeProgress, 3.5 * sc);
           }
 
-          ctx.fillStyle = hot ? "#050606" : "#C8FF00";
-          ctx.font = `700 ${Math.round(13 * sc)}px "JetBrains Mono", monospace`;
-          ctx.fillText(preset.short, rx + tileW * 0.5, ry + tileH * 0.36);
+          ctx.fillStyle = hot ? pal.onAccent : pal.accent;
+          ctx.font = `700 ${Math.round(12 * sc)}px ${pal.font}`;
+          ctx.fillText(tile.short, rx + tileW * 0.5, ry + tileH * 0.34);
 
-          ctx.fillStyle = hot ? "#050606" : "#ECEEE8";
-          ctx.font = `700 ${Math.round(8.5 * sc)}px "Chakra Petch", sans-serif`;
-          ctx.fillText(preset.label, rx + tileW * 0.5, ry + tileH * 0.72);
+          ctx.fillStyle = hot ? pal.onAccent : pal.ink;
+          ctx.font = `700 ${Math.round(7.8 * sc)}px ${pal.font}`;
+          ctx.fillText(tile.label, rx + tileW * 0.5, ry + tileH * 0.72);
         }
-        // Highlight other hand's index fingertip dot
-        ctx.fillStyle = "#FFFFFF";
-        ctx.strokeStyle = "#C8FF00";
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.arc(pokeTip.x, pokeTip.y, 5 * sc, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
+
+        if (pokeTip) {
+          ctx.fillStyle = "#FFFFFF";
+          ctx.strokeStyle = pal.accent;
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(pokeTip.x, pokeTip.y, 5.5 * sc, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+        } else {
+          ctx.fillStyle = pal.accent;
+          ctx.font = `700 ${Math.round(7.5 * sc)}px ${pal.font}`;
+          ctx.fillText("TOCA CON EL OTRO ÍNDICE", x0 + totalW * 0.5, y0 - 11 * sc);
+        }
         ctx.restore();
       };
       drawPalmTiles(handMenuLeft.getContext("2d"), handMenuLeft.width || cw, handMenuLeft.height || ch);
@@ -4064,8 +4354,8 @@
             }
             const isScaling2H = updateTwoHandScaling(smoothedHands, handPinches, vw, vh, cw, ch);
             const isPalmPoke = !isScaling2H && updatePalmTouchMenu(smoothedHands, worldHands, vw, vh, cw, ch, now);
-            if (!isScaling2H && !isPalmPoke) {
-              updateHandRadialMenu((intentOk || state.handMenu.open) ? smoothedHands[menuHandIdx] : null, worldHands[menuHandIdx], vw, vh, cw, ch, now);
+            if (!isScaling2H && !isPalmPoke && state.handMenu.dirtyCanvas) {
+              clearHandMenuCanvases();
             }
           } else {
             state.handMissFrames++;
@@ -4150,12 +4440,16 @@
 
       try {
         const camVal = cameraSelect.value;
-        const resMode = resSelect ? resSelect.value : "360";
-        let videoConstraints = resMode === "720"
-          ? { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30, max: 30 } }
-          : (resMode === "480"
-            ? { width: { ideal: 640, max: 854 }, height: { ideal: 480, max: 480 }, frameRate: { ideal: 30, max: 30 } }
-            : { width: { ideal: 480, max: 640 }, height: { ideal: 360, max: 360 }, frameRate: { ideal: 30, max: 30 } });
+        const themeSel = document.getElementById("theme-select");
+        if (themeSel) applyTheme(themeSel.value);
+        const resMode = resSelect ? resSelect.value : "720";
+        let videoConstraints = resMode === "1080"
+          ? { width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 30, max: 30 } }
+          : (resMode === "720"
+            ? { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30, max: 30 } }
+            : (resMode === "480"
+              ? { width: { ideal: 640, max: 854 }, height: { ideal: 480, max: 480 }, frameRate: { ideal: 30, max: 30 } }
+              : { width: { ideal: 480, max: 640 }, height: { ideal: 360, max: 360 }, frameRate: { ideal: 30, max: 30 } }));
         if (camVal === "environment" || camVal === "user") {
           videoConstraints.facingMode = { ideal: camVal };
           state.mirror = camVal === "user";
@@ -4166,6 +4460,12 @@
         }
 
         mediaStream = await navigator.mediaDevices.getUserMedia({ video: videoConstraints, audio: false });
+        try {
+          const vTrack = mediaStream.getVideoTracks()[0];
+          if (vTrack && vTrack.applyConstraints) {
+            await vTrack.applyConstraints({ advanced: [{ focusMode: "continuous", exposureMode: "continuous" }] });
+          }
+        } catch (_) {}
         videoLeft.srcObject = mediaStream;
         videoRight.srcObject = mediaStream;
         videoLeft.classList.toggle("mirrored", state.mirror);
