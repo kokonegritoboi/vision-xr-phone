@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#000000" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <title>VisionXR Phone v3.1 — Óptica VR + Pinch 3D + Anclas 360°</title>
+  <title>VisionXR Phone v4.0 — Gemini XR + Muñeca Estable + Pinch 3D</title>
   <style>
     :root {
       --glass-bg: rgba(20, 24, 34, 0.62);
@@ -110,6 +110,102 @@
       font-weight: 600;
       color: var(--muted);
       margin-bottom: 6px;
+    }
+
+    .field input[type="password"],
+    .field input[type="text"] {
+      width: 100%;
+      padding: 11px 14px;
+      border-radius: 14px;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      background: rgba(10, 13, 20, 0.92);
+      color: var(--text);
+      font-size: 13px;
+      outline: none;
+    }
+
+    .field-hint {
+      font-size: 11px;
+      color: var(--muted);
+      margin-top: 4px;
+    }
+
+    .field-hint a {
+      color: var(--accent);
+      text-decoration: underline;
+    }
+
+    .xr-window.gemini-win {
+      width: 262px;
+      border-color: rgba(129, 140, 248, 0.55);
+      box-shadow: 0 14px 36px rgba(99, 102, 241, 0.28), inset 0 1px 0 var(--glass-highlight);
+    }
+
+    .gemini-chat {
+      max-height: 116px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      margin-bottom: 7px;
+      font-size: 10.5px;
+      line-height: 1.38;
+    }
+
+    .g-msg {
+      padding: 6px 8px;
+      border-radius: 10px;
+      word-break: break-word;
+    }
+
+    .g-msg.user {
+      background: rgba(56, 189, 248, 0.22);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      align-self: flex-end;
+      max-width: 92%;
+    }
+
+    .g-msg.ai {
+      background: rgba(129, 140, 248, 0.2);
+      border: 1px solid rgba(129, 140, 248, 0.4);
+      align-self: flex-start;
+      max-width: 96%;
+    }
+
+    .gemini-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      margin-bottom: 6px;
+    }
+
+    .gemini-chips .xr-btn {
+      padding: 3px 7px;
+      font-size: 9.5px;
+    }
+
+    .gemini-controls {
+      display: flex;
+      gap: 4px;
+      flex-wrap: wrap;
+    }
+
+    .gemini-input-row {
+      display: flex;
+      gap: 4px;
+      margin-top: 6px;
+    }
+
+    .gemini-input {
+      flex: 1;
+      min-width: 0;
+      padding: 6px 8px;
+      border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      background: rgba(8, 12, 20, 0.88);
+      color: #fff;
+      font-size: 11px;
+      outline: none;
     }
 
     .field select {
@@ -775,7 +871,7 @@
 
   <div id="setup-screen">
     <div class="setup-card">
-      <div class="badge">● VisionXR Phone · v3.1 Pinch 3D + Óptica VR + Anclas 360°</div>
+      <div class="badge">● VisionXR Phone · v4.0 Gemini XR + Muñeca Estable</div>
       <h1>Control Espacial en tu Cuarto</h1>
       <p class="lead">
         Óptica centrada estilo <strong>YouTube VR</strong> (máscara de lentes + zoom + IPD guardados), esqueleto 1:1 y <strong>anclaje 360°</strong> para dejar ventanas y objetos fijos en lugares reales de tu entorno.
@@ -800,6 +896,23 @@
             <strong>Pantalla Completa</strong>
             <span>1 sola vista · ideal sin visor</span>
           </button>
+        </div>
+      </div>
+
+      <div class="field">
+        <label for="pinch-mode-select">Sensibilidad del Pinch 3D (anti-falsos positivos)</label>
+        <select id="pinch-mode-select">
+          <option value="strict">Estricto (recomendado · cero falsos pinch)</option>
+          <option value="balanced">Balanceado</option>
+          <option value="relaxed">Suave (más fácil de activar)</option>
+        </select>
+      </div>
+
+      <div class="field">
+        <label for="gemini-key-input">Gemini API Key (para feedback por voz dentro del visor)</label>
+        <input type="password" id="gemini-key-input" placeholder="AIza... (se guarda solo en tu celular)" autocomplete="off" />
+        <div class="field-hint">
+          Opcional · Consíguela gratis en <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio</a>
         </div>
       </div>
 
@@ -887,6 +1000,23 @@
 
     const savedOptics = loadSavedOptics();
 
+    function loadGeminiKey() {
+      try { return localStorage.getItem("visionxr_gemini_key") || ""; } catch (_) { return ""; }
+    }
+    function saveGeminiKey(k) {
+      try { localStorage.setItem("visionxr_gemini_key", k || ""); } catch (_) {}
+    }
+    function loadPinchMode() {
+      try {
+        const m = localStorage.getItem("visionxr_pinch_mode");
+        if (m === "strict" || m === "balanced" || m === "relaxed") return m;
+      } catch (_) {}
+      return "strict";
+    }
+    function savePinchMode(m) {
+      try { localStorage.setItem("visionxr_pinch_mode", m); } catch (_) {}
+    }
+
     const state = {
       running: false,
       mode: "sbs",
@@ -911,6 +1041,9 @@
       batteryText: "--%",
       handDetected: false,
       handConfidence: 0,
+      handMissFrames: 0,
+      wristJitter: 0,
+      pinchMode: loadPinchMode(),
       isPinching: false,
       pinchDist: 1,
       pinchRatio3D: 1,
@@ -921,6 +1054,7 @@
       smoothPxX: 0,
       smoothPxY: 0,
       hasSmoothInit: false,
+      smoothLandmarks: null,
       lastLandmarks: null,
       gyro: {
         yaw: 0,
@@ -932,10 +1066,23 @@
         relPitch: 0
       },
       windows: {
-        clock: { visible: true,  worldYaw: -18, worldPitch: 4 },
-        notes: { visible: true,  worldYaw:  18, worldPitch: 4 },
-        audio: { visible: false, worldYaw: -22, worldPitch: -14 },
-        draw:  { visible: false, worldYaw:  22, worldPitch: -14 }
+        clock:  { visible: true,  worldYaw: -20, worldPitch: 6 },
+        notes:  { visible: false, worldYaw:  20, worldPitch: 6 },
+        audio:  { visible: false, worldYaw: -22, worldPitch: -14 },
+        draw:   { visible: false, worldYaw:  22, worldPitch: -14 },
+        gemini: { visible: true,  worldYaw:  16, worldPitch: 2 }
+      },
+      gemini: {
+        apiKey: loadGeminiKey(),
+        loading: false,
+        listening: false,
+        ttsEnabled: true,
+        messages: [
+          {
+            role: "ai",
+            text: "Hola, soy Gemini dentro de VisionXR. Usa 🎙️ Hablar o los botones rápidos para darme feedback (muñeca, pinch, lentes) y te respondo leyendo la telemetría en vivo."
+          }
+        ]
       },
       anchors: [],
       anchorPresets: [
@@ -996,6 +1143,10 @@
     const setupScreen = document.getElementById("setup-screen");
     const cameraSelect = document.getElementById("camera-select");
     const chkDebug = document.getElementById("chk-debug");
+    const geminiKeyInput = document.getElementById("gemini-key-input");
+    const pinchModeSelect = document.getElementById("pinch-mode-select");
+    if (geminiKeyInput) geminiKeyInput.value = state.gemini.apiKey;
+    if (pinchModeSelect) pinchModeSelect.value = state.pinchMode;
     const btnStart = document.getElementById("btn-start");
     const setupStatus = document.getElementById("setup-status");
     const viewport = document.getElementById("xr-viewport");
@@ -1431,6 +1582,218 @@
       rec.start();
     }
 
+    // ==================== GEMINI LIVE FEEDBACK CO-PILOT ====================
+    function speakSpanish(text) {
+      if (!state.gemini.ttsEnabled || typeof window.speechSynthesis === "undefined") return;
+      try {
+        window.speechSynthesis.cancel();
+        const u = new SpeechSynthesisUtterance(text);
+        u.lang = "es-MX";
+        u.rate = 1.08;
+        window.speechSynthesis.speak(u);
+      } catch (_) {}
+    }
+
+    function getLiveTelemetrySnapshot() {
+      return {
+        app: "VisionXR Phone v4.0",
+        fps: state.fps,
+        mode: state.mode,
+        video: `${videoLeft.videoWidth || 0}x${videoLeft.videoHeight || 0}`,
+        handDetected: state.handDetected,
+        handConfidencePct: Math.round(state.handConfidence * 100),
+        wristJitterPx: Number(state.wristJitter.toFixed(1)),
+        pinchMode: state.pinchMode,
+        isPinching: state.isPinching,
+        pinchRatio3D: Number(state.pinchRatio3D.toFixed(3)),
+        pinchMm: Math.round(state.pinchMm),
+        pinchRejectedReason: state.pinchRejectedReason || "none",
+        optics: state.optics,
+        gyroYaw: Math.round(state.gyro.relYaw),
+        gyroPitch: Math.round(state.gyro.relPitch),
+        anchorsCount: state.anchors.length,
+        recentEvents: state.diag.events.slice(-8),
+        errorsCount: state.diag.errors.length
+      };
+    }
+
+    function applyGeminiTuning(replyText) {
+      const match = replyText.match(/<tune>([\s\S]*?)<\/tune>/i);
+      if (!match) return replyText;
+      let applied = [];
+      try {
+        const cfg = JSON.parse(match[1].trim());
+        if (cfg.pinchMode && ["strict", "balanced", "relaxed"].includes(cfg.pinchMode)) {
+          state.pinchMode = cfg.pinchMode;
+          savePinchMode(cfg.pinchMode);
+          applied.push(`Pinch=${cfg.pinchMode}`);
+        }
+        if (typeof cfg.lensScale === "number") {
+          state.optics.lensScale = Math.max(0.62, Math.min(1.0, Number(cfg.lensScale.toFixed(2))));
+          saveOptics();
+          applyLensOptics();
+          applied.push(`Zoom=${Math.round(state.optics.lensScale * 100)}%`);
+        }
+        if (typeof cfg.lensShiftX === "number") {
+          state.optics.lensShiftX = Math.max(-36, Math.min(36, Math.round(cfg.lensShiftX)));
+          saveOptics();
+          applyLensOptics();
+          applied.push(`IPD=${state.optics.lensShiftX}px`);
+        }
+        if (applied.length) {
+          logEvent("gemini_tune", applied.join(", "));
+          setHudText(`✨ Gemini ajustó: ${applied.join(" · ")}`);
+        }
+      } catch (_) {}
+      return replyText.replace(/<tune>[\s\S]*?<\/tune>/gi, "").trim();
+    }
+
+    async function callGeminiModel(model, apiKey, payload) {
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
+      const res = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        const msg = data?.error?.message || `HTTP ${res.status}`;
+        const err = new Error(msg);
+        err.status = res.status;
+        throw err;
+      }
+      return data?.candidates?.[0]?.content?.parts?.[0]?.text || "No recibí texto de respuesta.";
+    }
+
+    async function askGemini(userText) {
+      const clean = (userText || "").trim();
+      if (!clean || state.gemini.loading) return;
+
+      if (!state.gemini.apiKey) {
+        promptGeminiKey();
+        if (!state.gemini.apiKey) {
+          state.gemini.messages.push({
+            role: "ai",
+            text: "Necesito tu Gemini API Key para responder. Toca 🔑 Key y pégala (se guarda solo en tu celular)."
+          });
+          renderStages();
+          return;
+        }
+      }
+
+      state.gemini.messages.push({ role: "user", text: clean });
+      if (state.gemini.messages.length > 10) state.gemini.messages = state.gemini.messages.slice(-10);
+      state.gemini.loading = true;
+      setHudText("✨ Gemini analizando…");
+      logEvent("gemini_ask", clean.slice(0, 60));
+      renderStages();
+
+      const snap = getLiveTelemetrySnapshot();
+      const systemPrompt =
+        "Eres Gemini integrado en vivo dentro de VisionXR Phone (visor VR en celular con MediaPipe Hands + giroscopio 360°). " +
+        "El usuario te da feedback mientras prueba la app. Responde en español, natural, directo y breve (máximo 3 frases) usando la telemetría en vivo para diagnosticar problemas de muñeca, pinch falso, lentes o anclas. " +
+        "Si conviene ajustar parámetros en vivo ahora mismo, agrega al final exactamente una etiqueta JSON como <tune>{\"pinchMode\":\"strict\"}</tune> (campos opcionales: pinchMode 'strict'|'balanced'|'relaxed', lensScale 0.62..1.0, lensShiftX -36..36).";
+
+      const historyParts = state.gemini.messages.slice(-6).map((m) => ({
+        role: m.role === "user" ? "user" : "model",
+        parts: [{ text: m.text }]
+      }));
+
+      const lastTurn = historyParts[historyParts.length - 1];
+      lastTurn.parts[0].text = `${clean}\n\n[TELEMETRIA_VIVO]: ${JSON.stringify(snap)}`;
+
+      const payload = {
+        systemInstruction: { parts: [{ text: systemPrompt }] },
+        contents: historyParts,
+        generationConfig: { temperature: 0.5, maxOutputTokens: 240 }
+      };
+
+      try {
+        let rawReply;
+        try {
+          rawReply = await callGeminiModel("gemini-2.5-flash", state.gemini.apiKey, payload);
+        } catch (err) {
+          if (err.status === 404) {
+            rawReply = await callGeminiModel("gemini-2.0-flash", state.gemini.apiKey, payload);
+          } else {
+            throw err;
+          }
+        }
+        const finalReply = applyGeminiTuning(rawReply);
+        state.gemini.messages.push({ role: "ai", text: finalReply });
+        speakSpanish(finalReply);
+        setHudText("✨ Gemini respondió");
+      } catch (err) {
+        const msg = err.message || String(err);
+        state.diag.errors.push({ t: Date.now(), msg: `Gemini: ${msg}` });
+        state.gemini.messages.push({
+          role: "ai",
+          text: `Error al conectar con Gemini: ${msg.slice(0, 110)}`
+        });
+        setHudText("Error en Gemini");
+      } finally {
+        state.gemini.loading = false;
+        renderStages();
+      }
+    }
+
+    function startGeminiVoice() {
+      const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SpeechRec) {
+        setHudText("Voz no soportada · escribe abajo");
+        return;
+      }
+      state.gemini.listening = true;
+      setHudText("🎙️ Escuchando feedback para Gemini…");
+      renderStages();
+      const rec = new SpeechRec();
+      rec.lang = "es-MX";
+      rec.interimResults = false;
+      rec.onresult = (e) => {
+        state.gemini.listening = false;
+        const transcript = e.results?.[0]?.[0]?.transcript || "";
+        if (transcript) askGemini(transcript);
+        else renderStages();
+      };
+      rec.onerror = () => {
+        state.gemini.listening = false;
+        setHudText("No te escuché · intenta de nuevo");
+        renderStages();
+      };
+      rec.onend = () => {
+        if (state.gemini.listening) {
+          state.gemini.listening = false;
+          renderStages();
+        }
+      };
+      rec.start();
+    }
+
+    function promptGeminiKey() {
+      const k = window.prompt("Pega tu Gemini API Key de Google AI Studio (se guarda solo en tu navegador):", state.gemini.apiKey || "");
+      if (k !== null) {
+        state.gemini.apiKey = k.trim();
+        saveGeminiKey(state.gemini.apiKey);
+        if (geminiKeyInput) geminiKeyInput.value = state.gemini.apiKey;
+        setHudText(state.gemini.apiKey ? "🔑 API Key guardada" : "API Key borrada");
+        renderStages();
+      }
+    }
+
+    async function copyGeminiFeedbackBundle() {
+      const bundle = {
+        exportedAt: new Date().toISOString(),
+        telemetry: getLiveTelemetrySnapshot(),
+        conversation: state.gemini.messages
+      };
+      try {
+        await navigator.clipboard.writeText(JSON.stringify(bundle, null, 2));
+        setHudText("📋 Feedback + telemetría copiados");
+      } catch (_) {
+        setHudText("No se pudo copiar al portapapeles");
+      }
+    }
+
     function escapeHtml(str) {
       return String(str).replace(/[&<>"']/g, (m) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
     }
@@ -1526,6 +1889,39 @@
           </div>
         </div>
 
+        <div class="xr-window gemini-win ${w.gemini.visible ? "" : "hidden-win"} ${state.draggingWin === "gemini" ? "dragging" : ""}"
+             data-win="gemini" data-world-yaw="${w.gemini.worldYaw}" data-world-pitch="${w.gemini.worldPitch}">
+          <div class="win-bar" data-drag="gemini">
+            <span class="win-title">✨ Gemini Feedback</span>
+            <span class="win-handle"></span>
+          </div>
+          <div class="win-body">
+            <div class="gemini-chat" id="gemini-chat-${eyeSuffix}">
+              ${state.gemini.messages.slice(-4).map((m) => `<div class="g-msg ${m.role}">${escapeHtml(m.text)}</div>`).join("")}
+              ${state.gemini.loading ? `<div class="g-msg ai">Analizando telemetría…</div>` : ""}
+            </div>
+            <div class="gemini-chips">
+              <button type="button" class="xr-btn" data-action="gemini-quick" data-val="La muñeca salta mucho o se pierde">Muñeca</button>
+              <button type="button" class="xr-btn" data-action="gemini-quick" data-val="Hace pinch falso sin juntar los dedos">Pinch falso</button>
+              <button type="button" class="xr-btn" data-action="gemini-quick" data-val="Me cuesta activar el pinch, hazlo un poco más suave">Más suave</button>
+            </div>
+            <div class="gemini-controls">
+              <button type="button" class="xr-btn ${state.gemini.listening ? "rec-active" : "active"}" data-action="gemini-voice">
+                ${state.gemini.listening ? "🎙️ Oyendo…" : "🎙️ Hablar"}
+              </button>
+              <button type="button" class="xr-btn ${state.gemini.ttsEnabled ? "active" : ""}" data-action="gemini-tts">
+                ${state.gemini.ttsEnabled ? "🔊 Voz" : "🔇 Voz"}
+              </button>
+              <button type="button" class="xr-btn" data-action="gemini-key">🔑 Key</button>
+              <button type="button" class="xr-btn" data-action="gemini-copy">📋 Log</button>
+            </div>
+            <div class="gemini-input-row">
+              <input type="text" class="gemini-input" data-gemini-input="${eyeSuffix}" placeholder="Escribe feedback a Gemini…" />
+              <button type="button" class="xr-btn active" data-action="gemini-send" data-val="${eyeSuffix}">➤</button>
+            </div>
+          </div>
+        </div>
+
         ${anchorsHtml}
       `;
     }
@@ -1547,6 +1943,8 @@
         <button type="button" class="xr-btn dock-btn ${state.windows.audio.visible ? "active" : ""}" data-action="toggle-win" data-val="audio">Audio</button>
         <button type="button" class="xr-btn dock-btn ${state.windows.notes.visible ? "active" : ""}" data-action="toggle-win" data-val="notes">Notas</button>
         <button type="button" class="xr-btn dock-btn ${state.windows.draw.visible ? "active" : ""}" data-action="toggle-win" data-val="draw">Pizarra</button>
+        <button type="button" class="xr-btn dock-btn ${state.windows.gemini.visible ? "active" : ""}" data-action="toggle-win" data-val="gemini">✨ Gemini</button>
+        <button type="button" class="xr-btn dock-btn" data-action="cycle-pinch">Pinch:${state.pinchMode === "strict" ? "Est" : (state.pinchMode === "balanced" ? "Bal" : "Sua")}</button>
         <button type="button" class="xr-btn dock-btn ${state.showDebug ? "active" : ""}" data-action="toggle-debug">Debug</button>
         <button type="button" class="xr-btn dock-btn ${state.isRecording ? "rec-active" : ""}" data-action="toggle-rec">${state.isRecording ? "⏹ Rec" : "● Rec"}</button>
         <button type="button" class="xr-btn dock-btn" data-action="exit">✕</button>
@@ -1565,6 +1963,10 @@
       dockRight.innerHTML = dockHtml;
       redrawAirCanvas();
       projectWorldElements();
+      ["left", "right"].forEach((s) => {
+        const box = document.getElementById(`gemini-chat-${s}`);
+        if (box) box.scrollTop = box.scrollHeight;
+      });
     }
 
     function redrawAirCanvas() {
@@ -1685,11 +2087,56 @@
           state.draw.strokes = [];
           redrawAirCanvas();
           break;
+        case "cycle-pinch": {
+          const order = ["strict", "balanced", "relaxed"];
+          const next = order[(order.indexOf(state.pinchMode) + 1) % order.length];
+          state.pinchMode = next;
+          savePinchMode(next);
+          setHudText(`Pinch 3D: ${next === "strict" ? "Estricto" : (next === "balanced" ? "Balanceado" : "Suave")}`);
+          renderStages();
+          break;
+        }
+        case "gemini-voice":
+          startGeminiVoice();
+          break;
+        case "gemini-quick":
+          askGemini(val);
+          break;
+        case "gemini-tts":
+          state.gemini.ttsEnabled = !state.gemini.ttsEnabled;
+          if (!state.gemini.ttsEnabled && window.speechSynthesis) window.speechSynthesis.cancel();
+          renderStages();
+          break;
+        case "gemini-key":
+          promptGeminiKey();
+          break;
+        case "gemini-copy":
+          copyGeminiFeedbackBundle();
+          break;
+        case "gemini-send": {
+          const inp = document.querySelector(`[data-gemini-input="${val}"]`);
+          if (inp && inp.value.trim()) {
+            const text = inp.value.trim();
+            inp.value = "";
+            askGemini(text);
+          }
+          break;
+        }
         case "exit":
           stopExperience();
           break;
       }
     }
+
+    viewport.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" && e.target && e.target.dataset && e.target.dataset.geminiInput) {
+        const text = e.target.value.trim();
+        if (text) {
+          e.target.value = "";
+          askGemini(text);
+        }
+      }
+    });
 
     viewport.addEventListener("click", (e) => {
       const btn = e.target.closest("[data-action]");
@@ -1966,69 +2413,115 @@
       });
     }
 
-    // ==================== 3D SCALE-INVARIANT PINCH ENGINE ====================
+    // ==================== WRIST-STABLE 3D PINCH ENGINE (v4.0) ====================
+    const PINCH_PROFILES = {
+      strict:   { ratioStart: 0.30, ratioEnd: 0.44, maxMeters: 0.029, startFrames: 4, endFrames: 2, minConf: 0.72 },
+      balanced: { ratioStart: 0.36, ratioEnd: 0.49, maxMeters: 0.034, startFrames: 3, endFrames: 2, minConf: 0.65 },
+      relaxed:  { ratioStart: 0.42, ratioEnd: 0.55, maxMeters: 0.040, startFrames: 2, endFrames: 2, minConf: 0.58 }
+    };
     const PINCH_RATIO_START = 0.30;
-    const PINCH_RATIO_END = 0.43;
-    const PINCH_MAX_METERS = 0.034;
-    const PINCH_START_FRAMES = 3;
-    const PINCH_END_FRAMES = 2;
-    const MIN_PINCH_HAND_CONF = 0.70;
+    const PINCH_RATIO_END = 0.44;
+    const PINCH_START_FRAMES = 4;
 
     function dist3D(a, b) {
       return Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
     }
 
+    function smoothHandLandmarks(rawLm, vw, vh) {
+      if (!state.smoothLandmarks || state.smoothLandmarks.length !== rawLm.length) {
+        state.smoothLandmarks = rawLm.map((p) => ({ x: p.x, y: p.y, z: p.z || 0 }));
+        state.wristJitter = 0;
+        return state.smoothLandmarks;
+      }
+
+      const prev = state.smoothLandmarks;
+      let knuckleMove = 0;
+      [5, 9, 13, 17].forEach((i) => {
+        knuckleMove += Math.hypot(rawLm[i].x - prev[i].x, rawLm[i].y - prev[i].y);
+      });
+      knuckleMove /= 4;
+
+      const wristJump = Math.hypot(rawLm[0].x - prev[0].x, rawLm[0].y - prev[0].y);
+      state.wristJitter = state.wristJitter * 0.7 + (wristJump * Math.max(vw, vh)) * 0.3;
+
+      const out = new Array(rawLm.length);
+      for (let i = 0; i < rawLm.length; i++) {
+        let tx = rawLm[i].x;
+        let ty = rawLm[i].y;
+        let tz = rawLm[i].z || 0;
+
+        if (i === 0 && wristJump > 0.11 && knuckleMove < 0.045) {
+          const vx = rawLm[9].x + (rawLm[9].x - rawLm[12].x) * 1.05;
+          const vy = rawLm[9].y + (rawLm[9].y - rawLm[12].y) * 1.05;
+          tx = prev[0].x * 0.55 + vx * 0.45;
+          ty = prev[0].y * 0.55 + vy * 0.45;
+        }
+
+        const alpha = i === 0 ? 0.24 : 0.48;
+        out[i] = {
+          x: prev[i].x + (tx - prev[i].x) * alpha,
+          y: prev[i].y + (ty - prev[i].y) * alpha,
+          z: prev[i].z + (tz - prev[i].z) * alpha
+        };
+      }
+      state.smoothLandmarks = out;
+      return out;
+    }
+
     function evaluatePinch3D(lm, worldLm, confidence, vw, vh) {
+      const prof = PINCH_PROFILES[state.pinchMode] || PINCH_PROFILES.strict;
       const aspect = vh / vw;
       const dist2D = Math.hypot(lm[4].x - lm[8].x, (lm[4].y - lm[8].y) * aspect);
-      const palm2D = Math.max(0.04, Math.hypot(lm[0].x - lm[9].x, (lm[0].y - lm[9].y) * aspect));
-      const ratio2D = dist2D / palm2D;
+      const palmWidth2D = Math.max(0.035, Math.hypot(lm[5].x - lm[17].x, (lm[5].y - lm[17].y) * aspect));
+      const ratio2D = dist2D / palmWidth2D;
 
       let ratio3D = ratio2D;
-      let meters = ratio2D * 0.09;
-      let thumbNearIndexTip = true;
-      let indexNotBuriedInPalm = true;
+      let meters = ratio2D * 0.08;
+      let thumbCloserToTipThanPip = true;
+      let thumbCloserToTipThanMcp = true;
+      let indexNotFoldedFist = true;
 
       if (worldLm && worldLm.length >= 21) {
-        const palm3D = Math.max(0.055, dist3D(worldLm[0], worldLm[9]));
+        const palmWidth3D = Math.max(0.055, dist3D(worldLm[5], worldLm[17]));
         meters = dist3D(worldLm[4], worldLm[8]);
-        ratio3D = meters / palm3D;
+        ratio3D = meters / palmWidth3D;
 
-        const thumbToIndexMcp = dist3D(worldLm[4], worldLm[5]);
-        thumbNearIndexTip = meters < thumbToIndexMcp * 0.95;
+        const thumbToPip = dist3D(worldLm[4], worldLm[6]);
+        thumbCloserToTipThanPip = meters < thumbToPip * 0.92;
 
-        const indexTipToWrist = dist3D(worldLm[8], worldLm[0]);
-        const indexMcpToWrist = dist3D(worldLm[5], worldLm[0]);
-        indexNotBuriedInPalm = indexTipToWrist > indexMcpToWrist * 1.04;
+        const thumbToMcp = dist3D(worldLm[4], worldLm[5]);
+        thumbCloserToTipThanMcp = meters < thumbToMcp * 0.88;
+
+        indexNotFoldedFist = dist3D(worldLm[8], worldLm[5]) > palmWidth3D * 0.42;
       }
 
       let rejectReason = "";
       let wantsPinch = false;
 
-      if (confidence < MIN_PINCH_HAND_CONF) {
+      if (confidence < prof.minConf) {
         rejectReason = "lowConf";
-      } else if (!thumbNearIndexTip) {
+      } else if (!thumbCloserToTipThanPip) {
+        rejectReason = "pip";
+      } else if (!thumbCloserToTipThanMcp) {
         rejectReason = "knuckle";
-      } else if (!indexNotBuriedInPalm) {
+      } else if (!indexNotFoldedFist) {
         rejectReason = "fist";
-      } else if (ratio3D < PINCH_RATIO_START && meters < PINCH_MAX_METERS && ratio2D < 0.48) {
+      } else if (ratio3D < prof.ratioStart && meters < prof.maxMeters && ratio2D < 0.55) {
         wantsPinch = true;
       }
 
-      const wantsRelease = ratio3D > PINCH_RATIO_END || meters > 0.048 || !indexNotBuriedInPalm;
+      const wantsRelease = ratio3D > prof.ratioEnd || meters > (prof.maxMeters + 0.015) || !indexNotFoldedFist;
 
-      return { dist2D, ratio3D, mm: meters * 1000, wantsPinch, wantsRelease, rejectReason };
+      return { dist2D, ratio3D, mm: meters * 1000, wantsPinch, wantsRelease, rejectReason, prof };
     }
 
     function updateDebugOverlay() {
       if (!state.showDebug) return;
-      const vw = videoLeft.videoWidth || 0;
-      const vh = videoLeft.videoHeight || 0;
       const txt =
-        `FPS:${state.fps} | Zoom:${Math.round(state.optics.lensScale * 100)}% IPD:${state.optics.lensShiftX}px\n` +
+        `FPS:${state.fps} | PinchMode:${state.pinchMode} | WristJit:${state.wristJitter.toFixed(0)}px\n` +
         `Hand:${state.handDetected ? "OK" : "--"} Conf:${Math.round(state.handConfidence * 100)}% ${state.pinchRejectedReason}\n` +
         `Pinch3D: R=${state.pinchRatio3D.toFixed(2)} (${Math.round(state.pinchMm)}mm) ${state.isPinching ? "ON" : "OFF"}\n` +
-        `360° Yaw:${state.gyro.relYaw.toFixed(0)}° Pitch:${state.gyro.relPitch.toFixed(0)}° | Vid:${vw}x${vh}`;
+        `360° Yaw:${state.gyro.relYaw.toFixed(0)}° Pitch:${state.gyro.relPitch.toFixed(0)}° | Zoom:${Math.round(state.optics.lensScale * 100)}%`;
       debugBoxLeft.textContent = txt;
       debugBoxRight.textContent = txt;
     }
@@ -2060,7 +2553,8 @@
         const ch = eyeLeft.clientHeight || 240;
 
         if (result.landmarks && result.landmarks.length > 0) {
-          const lm = result.landmarks[0];
+          state.handMissFrames = 0;
+          const lm = smoothHandLandmarks(result.landmarks[0], vw, vh);
           const worldLm = (result.worldLandmarks && result.worldLandmarks.length > 0) ? result.worldLandmarks[0] : null;
           const handConf = result.handednesses?.[0]?.[0]?.score ?? 0.85;
 
@@ -2070,8 +2564,8 @@
 
           const pThumb = mapLandmarkToEyePx(lm[4], vw, vh, cw, ch, state.mirror);
           const pIndex = mapLandmarkToEyePx(lm[8], vw, vh, cw, ch, state.mirror);
-          const targetPxX = pThumb.x * 0.3 + pIndex.x * 0.7;
-          const targetPxY = pThumb.y * 0.3 + pIndex.y * 0.7;
+          const targetPxX = pThumb.x * 0.25 + pIndex.x * 0.75;
+          const targetPxY = pThumb.y * 0.25 + pIndex.y * 0.75;
 
           const pinch = evaluatePinch3D(lm, worldLm, handConf, vw, vh);
           state.pinchDist = pinch.dist2D;
@@ -2090,9 +2584,9 @@
             state.hasSmoothInit = true;
           } else {
             const moveDelta = Math.hypot(targetPxX - state.smoothPxX, targetPxY - state.smoothPxY);
-            let alpha = Math.min(0.58, Math.max(0.22, moveDelta / 42));
-            if (!state.isPinching && pinch.ratio3D < PINCH_RATIO_END) {
-              alpha *= 0.65;
+            let alpha = Math.min(0.55, Math.max(0.20, moveDelta / 44));
+            if (!state.isPinching && pinch.ratio3D < pinch.prof.ratioEnd) {
+              alpha *= 0.6;
             }
             state.smoothPxX += (targetPxX - state.smoothPxX) * alpha;
             state.smoothPxY += (targetPxY - state.smoothPxY) * alpha;
@@ -2102,7 +2596,7 @@
             state.pinchReleaseFrames = 0;
             if (pinch.wantsPinch) {
               state.pinchHoldFrames++;
-              if (state.pinchHoldFrames >= PINCH_START_FRAMES) {
+              if (state.pinchHoldFrames >= pinch.prof.startFrames) {
                 state.isPinching = true;
                 state.pinchHoldFrames = 0;
               }
@@ -2113,7 +2607,7 @@
             state.pinchHoldFrames = 0;
             if (pinch.wantsRelease) {
               state.pinchReleaseFrames++;
-              if (state.pinchReleaseFrames >= PINCH_END_FRAMES) {
+              if (state.pinchReleaseFrames >= pinch.prof.endFrames) {
                 state.isPinching = false;
                 state.pinchReleaseFrames = 0;
               }
@@ -2122,7 +2616,7 @@
             }
           }
 
-          if (!state.scan.active) {
+          if (!state.scan.active && !state.gemini.loading && !state.gemini.listening) {
             setHudText(
               state.isRecording
                 ? (state.isPinching ? "● REC · Pinch 3D" : "● REC · Mano OK")
@@ -2131,18 +2625,22 @@
           }
           drawHandOverlay(lm);
         } else {
-          state.lastLandmarks = null;
-          state.handDetected = false;
-          state.handConfidence = 0;
-          state.isPinching = false;
-          state.pinchHoldFrames = 0;
-          state.pinchReleaseFrames = 0;
-          state.pinchRejectedReason = "";
-          state.hasSmoothInit = false;
-          if (!state.scan.active) {
-            setHudText(state.isRecording ? "● REC · Buscando mano…" : `Vista ${Math.round(state.gyro.relYaw)}°`);
+          state.handMissFrames++;
+          if (state.handMissFrames > 3) {
+            state.lastLandmarks = null;
+            state.smoothLandmarks = null;
+            state.handDetected = false;
+            state.handConfidence = 0;
+            state.isPinching = false;
+            state.pinchHoldFrames = 0;
+            state.pinchReleaseFrames = 0;
+            state.pinchRejectedReason = "";
+            state.hasSmoothInit = false;
+            if (!state.scan.active && !state.gemini.loading && !state.gemini.listening) {
+              setHudText(state.isRecording ? "● REC · Buscando mano…" : `Vista ${Math.round(state.gyro.relYaw)}°`);
+            }
+            drawHandOverlay(null);
           }
-          drawHandOverlay(null);
         }
         processPointerInteraction();
       }
@@ -2185,6 +2683,14 @@
     async function startExperience() {
       btnStart.disabled = true;
       state.showDebug = chkDebug.checked;
+      if (geminiKeyInput) {
+        state.gemini.apiKey = geminiKeyInput.value.trim();
+        saveGeminiKey(state.gemini.apiKey);
+      }
+      if (pinchModeSelect) {
+        state.pinchMode = pinchModeSelect.value;
+        savePinchMode(state.pinchMode);
+      }
       setupStatus.textContent = "Solicitando acceso a cámara…";
 
       try {
