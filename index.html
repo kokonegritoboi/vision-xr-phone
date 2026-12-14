@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#000000" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <title>VISION-XR // PUBLIC ACCESS TERMINAL v7.1</title>
+  <title>VISION-XR // PUBLIC ACCESS TERMINAL v8.0</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=JetBrains+Mono:wght@400;600;700&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet" />
@@ -723,6 +723,65 @@
       box-shadow: 0 0 14px #C8FF00 !important;
     }
 
+    .xr-cursor.gaze-mode {
+      width: 24px;
+      height: 24px;
+      margin-left: -12px;
+      margin-top: -12px;
+      border: 2px solid var(--volt);
+      background: rgba(200, 255, 0, 0.10);
+      border-radius: 50%;
+    }
+
+    .xr-cursor.gaze-mode::after {
+      content: "";
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 4px;
+      height: 4px;
+      margin: -2px 0 0 -2px;
+      border-radius: 50%;
+      background: var(--volt);
+    }
+
+    .xr-orb-target {
+      position: absolute;
+      left: 0;
+      top: 0;
+      width: 64px;
+      height: 64px;
+      border-radius: 50%;
+      border: 2px solid var(--volt);
+      background: radial-gradient(circle at 35% 35%, rgba(255,255,255,0.92), rgba(200,255,0,0.58) 42%, rgba(5,12,6,0.72) 100%);
+      color: #050606;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 800;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      user-select: none;
+      box-shadow: 0 0 16px rgba(200, 255, 0, 0.55);
+      pointer-events: auto;
+      z-index: 26;
+    }
+
+    .xr-orb-target.xr-hover {
+      border-color: #ffffff;
+      box-shadow: 0 0 24px rgba(255, 255, 255, 0.95);
+    }
+
+    .radar-dot.orb {
+      background: #ffffff;
+      border: 1px solid #C8FF00;
+      border-radius: 50%;
+      width: 7px;
+      height: 7px;
+    }
+
     .radar-bar {
       position: relative;
       width: 168px;
@@ -1021,6 +1080,24 @@
       handPrevPalmX: 0,
       handPrevPalmY: 0,
       handIntentFrames: 0,
+      gazeMode: false,
+      lastHandSeenAt: 0,
+      thermal: {
+        level: "COOL",
+        nap: false,
+        warmStreak: 0,
+        hotStreak: 0,
+        coolStreak: 0
+      },
+      orbRush: {
+        active: false,
+        score: 0,
+        combo: 0,
+        endsAt: 0,
+        lastPopAt: 0,
+        orbs: [],
+        nextId: 1
+      },
       indexTap: {
         prevZ: null,
         prevCurl: null,
@@ -1983,6 +2060,52 @@
       renderStages();
     }
 
+    function makeRandomOrb(baseYaw) {
+      const yawOffset = (Math.random() - 0.5) * 125;
+      const worldYaw = Math.round(shortestAngleDelta(baseYaw + yawOffset, 0));
+      const worldPitch = Math.round((Math.random() - 0.5) * 42);
+      const pts = Math.abs(yawOffset) > 40 ? 20 : 10;
+      return { id: state.orbRush.nextId++, worldYaw, worldPitch, pts };
+    }
+
+    function toggleOrbRush() {
+      if (state.orbRush.active) {
+        state.orbRush.active = false;
+        state.orbRush.orbs = [];
+        setHudText(`◎ ORB RUSH FIN · ${state.orbRush.score} PTS`);
+        renderStages();
+        return;
+      }
+      state.orbRush.active = true;
+      state.orbRush.score = 0;
+      state.orbRush.combo = 0;
+      state.orbRush.endsAt = performance.now() + 30000;
+      state.orbRush.orbs = [];
+      for (let i = 0; i < 5; i++) {
+        state.orbRush.orbs.push(makeRandomOrb(state.gyro.relYaw));
+      }
+      playRadialBeep(780, 0.08);
+      setHudText("◎ ORB RUSH 30s · ¡EXPLOTA LOS ORBES!");
+      renderStages();
+    }
+
+    function popOrbTarget(id) {
+      if (!state.orbRush.active) return;
+      const idx = state.orbRush.orbs.findIndex((o) => String(o.id) === String(id));
+      if (idx === -1) return;
+      const orb = state.orbRush.orbs[idx];
+      const now = performance.now();
+      state.orbRush.combo = (now - state.orbRush.lastPopAt < 2400) ? Math.min(8, state.orbRush.combo + 1) : 1;
+      state.orbRush.lastPopAt = now;
+      state.orbRush.score += orb.pts * state.orbRush.combo;
+      playRadialBeep(560 + state.orbRush.combo * 95, 0.06);
+      state.orbRush.orbs.splice(idx, 1);
+      state.orbRush.orbs.push(makeRandomOrb(state.gyro.relYaw));
+      const leftSec = Math.max(0, Math.ceil((state.orbRush.endsAt - now) / 1000));
+      setHudText(`◎ ${state.orbRush.score} PTS · x${state.orbRush.combo} · ${leftSec}s`);
+      renderStages();
+    }
+
     function buildStageHTML(eyeSuffix) {
       const w = state.windows;
       const track = state.audio.tracks[state.audio.trackIndex];
@@ -2113,6 +2236,14 @@
             <div class="spawn-meta">${o.label}</div>
           </div>
         `).join("")}
+        ${state.orbRush.active ? state.orbRush.orbs.map((o) => `
+          <button type="button" class="xr-orb-target"
+                  data-action="pop-orb" data-id="${o.id}"
+                  data-world-yaw="${o.worldYaw}" data-world-pitch="${o.worldPitch}">
+            <span>◎</span>
+            <span>+${o.pts}</span>
+          </button>
+        `).join("") : ""}
       `;
     }
 
@@ -2129,6 +2260,8 @@
         <button type="button" class="xr-btn dock-btn ${state.windows.audio.visible ? "active" : ""}" data-action="toggle-win" data-val="audio">Audio</button>
         <button type="button" class="xr-btn dock-btn ${state.windows.notes.visible ? "active" : ""}" data-action="toggle-win" data-val="notes">Notas</button>
         <button type="button" class="xr-btn dock-btn ${state.windows.gemini.visible ? "active" : ""}" data-action="toggle-win" data-val="gemini">✨ Gemini</button>
+        <button type="button" class="xr-btn dock-btn ${state.gazeMode ? "active" : ""}" data-action="toggle-gaze">${state.gazeMode ? "👁️ Mirada" : "☝️ Dedo"}</button>
+        <button type="button" class="xr-btn dock-btn ${state.orbRush.active ? "active" : ""}" data-action="toggle-orbs">◎ Orbes</button>
         <button type="button" class="xr-btn dock-btn" data-action="cycle-pinch">Pinch:${state.pinchMode === "classic" ? "Clás" : (state.pinchMode === "balanced" ? "Bal" : "Est")}</button>
         <button type="button" class="xr-btn dock-btn ${state.handMenuEnabled ? "active" : ""}" data-action="toggle-hand-menu">◎ Menú</button>
         <button type="button" class="xr-btn dock-btn ${state.showSkeleton ? "active" : ""}" data-action="toggle-skel">🦴 Esq</button>
@@ -2343,6 +2476,17 @@
           }
           break;
         }
+        case "toggle-gaze":
+          state.gazeMode = !state.gazeMode;
+          setHudText(state.gazeMode ? "👁️ MIRADA + PINCH ACTIVO" : "☝️ MODO DEDO ÍNDICE");
+          renderStages();
+          break;
+        case "toggle-orbs":
+          toggleOrbRush();
+          break;
+        case "pop-orb":
+          popOrbTarget(id);
+          break;
         case "exit":
           stopExperience();
           break;
@@ -2576,6 +2720,12 @@
           const d = shortestAngleDelta(state.anchors[i].worldYaw, relYaw);
           dots.push(`<span class="radar-dot pin" style="left:${(50 + (d / 180) * 48).toFixed(1)}%"></span>`);
         }
+        if (state.orbRush.active) {
+          for (let i = 0; i < state.orbRush.orbs.length; i++) {
+            const d = shortestAngleDelta(state.orbRush.orbs[i].worldYaw, relYaw);
+            dots.push(`<span class="radar-dot orb" style="left:${(50 + (d / 180) * 48).toFixed(1)}%"></span>`);
+          }
+        }
         const radarHtml = `<span class="radar-center"></span>${dots.join("")}`;
         radarLeft.innerHTML = radarHtml;
         if (isSbs) radarRight.innerHTML = radarHtml;
@@ -2610,23 +2760,30 @@
 
     function processPointerInteraction() {
       const eyeRect = perfCache.eyeRect || eyeLeft.getBoundingClientRect();
-      const scaleRatioX = eyeRect.width / (perfCache.eyeW || 1);
-      const scaleRatioY = eyeRect.height / (perfCache.eyeH || 1);
-      const px = eyeRect.left + state.smoothPxX * scaleRatioX;
-      const py = eyeRect.top + state.smoothPxY * scaleRatioY;
+      const eyeW = perfCache.eyeW || 1;
+      const eyeH = perfCache.eyeH || 1;
+      const scaleRatioX = eyeRect.width / eyeW;
+      const scaleRatioY = eyeRect.height / eyeH;
+      const ptrX = state.gazeMode ? (eyeW * 0.5) : state.smoothPxX;
+      const ptrY = state.gazeMode ? (eyeH * 0.5) : state.smoothPxY;
+      const px = eyeRect.left + ptrX * scaleRatioX;
+      const py = eyeRect.top + ptrY * scaleRatioY;
 
-      const cX = Math.round(state.smoothPxX);
-      const cY = Math.round(state.smoothPxY);
+      const cX = Math.round(ptrX);
+      const cY = Math.round(ptrY);
+      const showPrimaryCursor = state.gazeMode || state.handDetected;
       cursorLeft.style.transform = `translate3d(${cX}px, ${cY}px, 0)`;
-      const standby = state.handDetected && !state.handIntentActive;
+      const standby = !state.gazeMode && state.handDetected && !state.handIntentActive;
       const isTappingFlash = performance.now() < state.indexTap.flashUntil;
-      cursorLeft.classList.toggle("visible", state.handDetected);
+      cursorLeft.classList.toggle("visible", showPrimaryCursor);
+      cursorLeft.classList.toggle("gaze-mode", state.gazeMode);
       cursorLeft.classList.toggle("standby", standby);
       cursorLeft.classList.toggle("pinching", state.isPinching && !standby);
       cursorLeft.classList.toggle("tapping", isTappingFlash);
       if (state.mode === "sbs") {
         cursorRight.style.transform = `translate3d(${cX}px, ${cY}px, 0)`;
-        cursorRight.classList.toggle("visible", state.handDetected);
+        cursorRight.classList.toggle("visible", showPrimaryCursor);
+        cursorRight.classList.toggle("gaze-mode", state.gazeMode);
         cursorRight.classList.toggle("standby", standby);
         cursorRight.classList.toggle("pinching", state.isPinching && !standby);
         cursorRight.classList.toggle("tapping", isTappingFlash);
@@ -2643,7 +2800,7 @@
         cursorRight2.classList.toggle("pinching", state.secPinching);
       }
 
-      if (!state.handDetected || state.handMenu.open || state.twoHandScale.active || state.palmMenu.visible) {
+      if ((!state.handDetected && !state.gazeMode) || state.handMenu.open || state.twoHandScale.active || state.palmMenu.visible) {
         if (state.handMenu.open || state.twoHandScale.active || state.palmMenu.visible) {
           cursorLeft.classList.remove("visible", "pinching");
           if (state.mode === "sbs") cursorRight.classList.remove("visible", "pinching");
@@ -2830,7 +2987,7 @@
           tapSt.hoverSince = hitNow;
         }
         const pinchClick = state.isPinching && !wasPinching;
-        const canTap = !state.isPinching && state.handIntentActive && (hitNow - tapSt.lastClickAt > 520);
+        const canTap = !state.gazeMode && !state.isPinching && state.handIntentActive && (hitNow - tapSt.lastClickAt > 520);
         const fingerClick = canTap && (tapSt.tapImpulse || (hitNow - tapSt.hoverSince >= 380));
         if (pinchClick || fingerClick) {
           tapSt.lastClickAt = hitNow;
@@ -3704,13 +3861,41 @@
 
       frameCount++;
       const now = performance.now();
+      if (state.orbRush.active && now >= state.orbRush.endsAt) {
+        state.orbRush.active = false;
+        state.orbRush.orbs = [];
+        playRadialBeep(980, 0.14);
+        setHudText(`◎ ORB RUSH · FINAL ${state.orbRush.score} PTS`);
+        renderStages();
+      }
+
       if (now - lastFpsTime >= 1000) {
         state.fps = frameCount;
         if (state.isRecording) state.diag.fpsSamples.push(state.fps);
         frameCount = 0;
         lastFpsTime = now;
+
+        // v8.0 Thermal Governor (CardboardXR-inspired): step down AI before OS throttles
+        const th = state.thermal;
+        if (perfCache.mpMs > 46 || (state.fps > 0 && state.fps < 19)) {
+          th.hotStreak++;
+          th.warmStreak = 0;
+          th.coolStreak = 0;
+          if (th.hotStreak >= 2) th.level = "HOT";
+        } else if (perfCache.mpMs > 33 || (state.fps > 0 && state.fps < 24)) {
+          th.warmStreak++;
+          th.hotStreak = 0;
+          th.coolStreak = 0;
+          if (th.warmStreak >= 2 && th.level === "COOL") th.level = "WARM";
+        } else {
+          th.coolStreak++;
+          th.hotStreak = 0;
+          th.warmStreak = 0;
+          if (th.coolStreak >= 3) th.level = "COOL";
+        }
+        const thTag = th.nap ? "NAP" : th.level;
         for (let i = 0; i < perfCache.fpsEls.length; i++) perfCache.fpsEls[i].textContent = state.fps;
-        if (perfCache.fpsHudEls) for (let i = 0; i < perfCache.fpsHudEls.length; i++) perfCache.fpsHudEls[i].textContent = `${state.fps} FPS`;
+        if (perfCache.fpsHudEls) for (let i = 0; i < perfCache.fpsHudEls.length; i++) perfCache.fpsHudEls[i].textContent = `${state.fps} FPS · ${thTag}`;
         const t = new Date().toLocaleTimeString("es-MX", { hour: "2-digit", minute: "2-digit" });
         for (let i = 0; i < perfCache.clockEls.length; i++) perfCache.clockEls[i].textContent = t;
       }
@@ -3718,9 +3903,13 @@
       if (window._stepGyroFrame) window._stepGyroFrame();
       projectWorldElements(false);
 
+      if (state.gazeMode && !state.handDetected) processPointerInteraction();
       if (handLandmarker && videoLeft.readyState >= 2 && videoLeft.currentTime !== lastVideoTime) {
         lastVideoTime = videoLeft.currentTime;
-        const mpInterval = state.handDetected ? 30 : 50;
+        const noHandMs = state.lastHandSeenAt ? (now - state.lastHandSeenAt) : 0;
+        state.thermal.nap = !state.handDetected && noHandMs > 2500;
+        const baseInterval = state.thermal.nap ? 220 : (state.handDetected ? 30 : 55);
+        const mpInterval = state.thermal.level === "HOT" ? Math.max(baseInterval, 95) : (state.thermal.level === "WARM" ? Math.max(baseInterval, 58) : baseInterval);
         if ((now - perfCache.lastMpTime) < mpInterval) {
           processPointerInteraction();
         } else if (perfCache.mpMs > 28 && (++perfCache.mpSkipCounter % 2 === 1)) {
@@ -3737,6 +3926,8 @@
 
           if (result.landmarks && result.landmarks.length > 0) {
             state.handMissFrames = 0;
+            state.lastHandSeenAt = now;
+            state.thermal.nap = false;
             const numDet = Math.min(2, result.landmarks.length);
             state.handsCount = numDet;
 
