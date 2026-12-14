@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#000000" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <title>VISION-XR // PUBLIC ACCESS TERMINAL v8.2</title>
+  <title>VISION-XR // PUBLIC ACCESS TERMINAL v8.3</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=JetBrains+Mono:wght@400;600;700&family=Plus+Jakarta+Sans:wght@500;700;800&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet" />
@@ -1383,7 +1383,8 @@
         notes:  { visible: false, worldYaw:  20, worldPitch: 6, scale: 1.0 },
         audio:  { visible: false, worldYaw: -22, worldPitch: -14, scale: 1.0 },
         draw:   { visible: false, worldYaw:  22, worldPitch: -14, scale: 1.0 },
-        gemini: { visible: true,  worldYaw:  16, worldPitch: 2, scale: 1.0 }
+        gemini: { visible: true,  worldYaw:  20, worldPitch: 2, scale: 1.0 },
+        menu:   { visible: true,  worldYaw: -20, worldPitch: 2, scale: 1.0 }
       },
       spawnedObjs: [],
       draggingSpawnId: null,
@@ -2428,6 +2429,23 @@
           </div>
         </div>
 
+        <div class="xr-window ${state.draggingWin === "menu" ? "dragging" : ""}" data-win="menu" data-world-yaw="${state.windows.menu.worldYaw}" data-world-pitch="${state.windows.menu.worldPitch}" style="width:214px;display:block">
+          <div class="win-header" data-drag="menu">
+            <span class="win-title">❖ MENÚ XR</span>
+            <span style="font-size:9px;opacity:0.75;">FIJO</span>
+          </div>
+          <div class="win-body" style="display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:8px;">
+            <button type="button" class="xr-btn ${state.windows.audio.visible ? "active" : ""}" data-action="toggle-win" data-val="audio">♪ Audio</button>
+            <button type="button" class="xr-btn ${state.windows.notes.visible ? "active" : ""}" data-action="toggle-win" data-val="notes">✎ Notas</button>
+            <button type="button" class="xr-btn ${state.windows.gemini.visible ? "active" : ""}" data-action="toggle-win" data-val="gemini">✦ Gemini</button>
+            <button type="button" class="xr-btn ${state.orbRush.active ? "active" : ""}" data-action="toggle-orbs">◎ Orbes</button>
+            <button type="button" class="xr-btn" data-action="cam-focus">🎯 ${state.camFocus.label}</button>
+            <button type="button" class="xr-btn ${state.theme === "m3" ? "active" : ""}" data-action="toggle-theme">${state.theme === "m3" ? "🎨 M3E" : "⚡ Volt"}</button>
+            <button type="button" class="xr-btn" data-action="drop-anchor">📌 Anclar</button>
+            <button type="button" class="xr-btn" data-action="recenter">◎ Centro</button>
+          </div>
+          <div class="win-bottom-bar" data-drag="menu"><span>⋮ MIRA PARA MOVER</span></div>
+        </div>
         ${anchorsHtml}
         ${state.spawnedObjs.map((o) => `
           <div class="xr-spawn-obj ${String(state.draggingSpawnId) === String(o.id) ? "dragging" : ""}"
@@ -3516,7 +3534,7 @@
         if (bestIdx >= 0 && bestScore > secondScore * 1.28) activeFinger = bestIdx;
       }
 
-      return { extended, curled, isFist, isOpenPalm, activeFinger };
+      return { extended, curled, isFist, isOpenPalm, activeFinger, extCount };
     }
 
     function updateHandRadialMenu(lm, worldLm, vw, vh, cw, ch, now) {
@@ -3976,7 +3994,7 @@
 
       const fgs = smoothedHands.map((h, idx) => detectFingerStates(h, worldHands[idx], vw, vh));
       // Relaxed open-palm detection: 3+ fingers open (not fist) so tilting the palm never flickers it off
-      const isPalmCandidate = (fg) => fg && !fg.isFist && fg.extendedCount >= 3;
+      const isPalmCandidate = (fg) => fg && !fg.isFist && fg.extCount >= 3;
 
       let palmIdx = -1;
       if (smoothedHands.length === 1) {
@@ -3988,7 +4006,7 @@
         else if (p1 && !p0) palmIdx = 1;
         else if (p0 && p1) {
           // If both hands are open, keep the one with more extended fingers (or previous palm slot)
-          palmIdx = (fgs[1].extendedCount > fgs[0].extendedCount) ? 1 : 0;
+          palmIdx = (fgs[1].extCount > fgs[0].extCount) ? 1 : 0;
         }
       }
 
@@ -4139,8 +4157,20 @@
         }
         ctx.restore();
       };
-      drawPalmTiles(handMenuLeft.getContext("2d"), handMenuLeft.width || cw, handMenuLeft.height || ch);
-      if (state.mode === "sbs") drawPalmTiles(handMenuRight.getContext("2d"), handMenuRight.width || cw, handMenuRight.height || ch);
+      const targetW = Math.max(1, Math.round(cw));
+      const targetH = Math.max(1, Math.round(ch));
+      if (handMenuLeft.width !== targetW || handMenuLeft.height !== targetH) {
+        handMenuLeft.width = targetW;
+        handMenuLeft.height = targetH;
+      }
+      drawPalmTiles(handMenuLeft.getContext("2d"), targetW, targetH);
+      if (state.mode === "sbs") {
+        if (handMenuRight.width !== targetW || handMenuRight.height !== targetH) {
+          handMenuRight.width = targetW;
+          handMenuRight.height = targetH;
+        }
+        drawPalmTiles(handMenuRight.getContext("2d"), targetW, targetH);
+      }
       return true;
     }
 
