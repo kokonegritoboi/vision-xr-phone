@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#000000" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <title>VisionXR Phone v4.0 — Gemini XR + Muñeca Estable + Pinch 3D</title>
+  <title>VisionXR Phone v4.5 — Máscara de Mano Realista + UI visionOS + Arrastre 360°</title>
   <style>
     :root {
       --glass-bg: rgba(20, 24, 34, 0.62);
@@ -396,6 +396,15 @@
       transform: scaleX(-1);
     }
 
+    .hand-occ-canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 16;
+    }
+
     .hand-canvas {
       position: absolute;
       inset: 0;
@@ -431,19 +440,69 @@
 
     .xr-window {
       position: absolute;
-      width: 224px;
-      border-radius: 20px;
-      background: var(--glass-bg);
-      border: 1px solid var(--glass-border);
+      width: 232px;
+      border-radius: 26px;
+      background: linear-gradient(155deg, rgba(32, 38, 52, 0.68), rgba(16, 20, 30, 0.78));
+      border: 1px solid rgba(255, 255, 255, 0.26);
       box-shadow:
-        0 14px 34px rgba(0, 0, 0, 0.48),
-        inset 0 1px 0 var(--glass-highlight);
-      backdrop-filter: blur(16px) saturate(155%);
-      -webkit-backdrop-filter: blur(16px) saturate(155%);
+        0 20px 44px rgba(0, 0, 0, 0.55),
+        inset 0 1px 1px rgba(255, 255, 255, 0.42),
+        inset 0 -1px 0 rgba(255, 255, 255, 0.08);
+      backdrop-filter: blur(22px) saturate(180%);
+      -webkit-backdrop-filter: blur(22px) saturate(180%);
       color: var(--text);
-      overflow: hidden;
+      overflow: visible;
       will-change: transform;
       transform-origin: center center;
+      transition: border-color 0.16s ease, box-shadow 0.16s ease;
+    }
+
+    .win-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 14px 4px;
+    }
+
+    .win-bottom-bar {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 9px 14px 10px;
+      cursor: grab;
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 0 0 26px 26px;
+      background: rgba(255, 255, 255, 0.03);
+      transition: background 0.15s ease;
+    }
+
+    .win-bottom-bar.xr-hover,
+    .xr-window.dragging .win-bottom-bar,
+    .xr-anchor-obj.dragging .win-bottom-bar {
+      background: rgba(56, 189, 248, 0.16);
+    }
+
+    .drag-pill {
+      width: 68px;
+      height: 5px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.52);
+      box-shadow: 0 1px 6px rgba(0, 0, 0, 0.35);
+      transition: width 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .win-bottom-bar.xr-hover .drag-pill,
+    .xr-window.dragging .drag-pill,
+    .xr-anchor-obj.dragging .drag-pill {
+      width: 92px;
+      background: #ffffff;
+      box-shadow: 0 0 12px rgba(56, 189, 248, 0.85);
+    }
+
+    .xr-anchor-obj.dragging {
+      border-color: #ffffff;
+      box-shadow: 0 18px 42px rgba(56, 189, 248, 0.55);
     }
 
     .xr-window.hidden-win {
@@ -871,7 +930,7 @@
 
   <div id="setup-screen">
     <div class="setup-card">
-      <div class="badge">● VisionXR Phone · v4.0 Gemini XR + Muñeca Estable</div>
+      <div class="badge">● VisionXR Phone · v4.5 Máscara de Mano + UI visionOS</div>
       <h1>Control Espacial en tu Cuarto</h1>
       <p class="lead">
         Óptica centrada estilo <strong>YouTube VR</strong> (máscara de lentes + zoom + IPD guardados), esqueleto 1:1 y <strong>anclaje 360°</strong> para dejar ventanas y objetos fijos en lugares reales de tu entorno.
@@ -941,6 +1000,7 @@
           <div class="radar-bar" id="radar-left"></div>
         </div>
         <div class="debug-box" id="debug-box-left"></div>
+        <canvas class="hand-occ-canvas" id="hand-occ-left"></canvas>
         <div class="xr-cursor" id="cursor-left"></div>
         <div class="xr-dock" id="dock-left"></div>
       </div>
@@ -958,6 +1018,7 @@
           <div class="radar-bar" id="radar-right"></div>
         </div>
         <div class="debug-box" id="debug-box-right"></div>
+        <canvas class="hand-occ-canvas" id="hand-occ-right"></canvas>
         <div class="xr-cursor" id="cursor-right"></div>
         <div class="xr-dock" id="dock-right"></div>
       </div>
@@ -1022,7 +1083,8 @@
       mode: "sbs",
       isFullscreen: false,
       mirror: false,
-      showSkeleton: true,
+      handOcclusion: true,
+      showSkeleton: false,
       showDebug: false,
       isRecording: false,
       recStartTime: 0,
@@ -1093,8 +1155,11 @@
       ],
       anchorPresetIdx: 0,
       draggingWin: null,
+      draggingAnchorId: null,
       dragStartYaw: 0,
       dragStartPitch: 0,
+      dragStartHeadYaw: 0,
+      dragStartHeadPitch: 0,
       dragStartPxX: 0,
       dragStartPxY: 0,
       notes: [
@@ -1157,6 +1222,10 @@
     const videoRight = document.getElementById("video-right");
     const handCanvasLeft = document.getElementById("hand-canvas-left");
     const handCanvasRight = document.getElementById("hand-canvas-right");
+    const handOccLeft = document.getElementById("hand-occ-left");
+    const handOccRight = document.getElementById("hand-occ-right");
+    const handCutoutCanvas = document.createElement("canvas");
+    const handCutoutCtx = handCutoutCanvas.getContext("2d");
     const scanGridLeft = document.getElementById("scan-grid-left");
     const scanGridRight = document.getElementById("scan-grid-right");
     const stageLeft = document.getElementById("stage-left");
@@ -1813,20 +1882,23 @@
       `).join("");
 
       const anchorsHtml = state.anchors.map((a) => `
-        <div class="xr-anchor-obj" data-anchor-id="${a.id}" data-world-yaw="${a.worldYaw}" data-world-pitch="${a.worldPitch}">
+        <div class="xr-anchor-obj ${String(state.draggingAnchorId) === String(a.id) ? "dragging" : ""}" data-anchor-id="${a.id}" data-world-yaw="${a.worldYaw}" data-world-pitch="${a.worldPitch}">
           <div class="anchor-icon">${a.icon}</div>
           <div class="anchor-label">${escapeHtml(a.label)}</div>
           <div class="anchor-coords">${a.worldYaw}° · ${a.worldPitch}°</div>
           <button type="button" class="xr-btn" style="margin-top:6px;padding:3px 8px;font-size:10px;" data-action="del-anchor" data-id="${a.id}">Quitar</button>
+          <div class="win-bottom-bar" style="margin:8px -12px -10px;border-radius:0 0 18px 18px;padding:7px 10px;" data-drag-anchor="${a.id}">
+            <span class="drag-pill" style="width:46px;"></span>
+          </div>
         </div>
       `).join("");
 
       return `
         <div class="xr-window ${w.clock.visible ? "" : "hidden-win"} ${state.draggingWin === "clock" ? "dragging" : ""}"
              data-win="clock" data-world-yaw="${w.clock.worldYaw}" data-world-pitch="${w.clock.worldPitch}">
-          <div class="win-bar" data-drag="clock">
+          <div class="win-header">
             <span class="win-title">● Sistema</span>
-            <span class="win-handle"></span>
+            <button type="button" class="xr-btn" style="padding:2px 7px;font-size:10px;border-radius:999px;" data-action="toggle-win" data-val="clock">✕</button>
           </div>
           <div class="win-body">
             <div class="clock-time" data-clock-time>${timeStr}</div>
@@ -1836,14 +1908,17 @@
               <div class="metric-pill"><span>Zoom</span><strong>${Math.round(state.optics.lensScale * 100)}%</strong></div>
               <div class="metric-pill"><span>Anclas</span><strong>${state.anchors.length}</strong></div>
             </div>
+          </div>          </div>
+          <div class="win-bottom-bar" data-drag="clock">
+            <span class="drag-pill"></span>
           </div>
         </div>
 
         <div class="xr-window ${w.audio.visible ? "" : "hidden-win"} ${state.draggingWin === "audio" ? "dragging" : ""}"
              data-win="audio" data-world-yaw="${w.audio.worldYaw}" data-world-pitch="${w.audio.worldPitch}">
-          <div class="win-bar" data-drag="audio">
+          <div class="win-header">
             <span class="win-title">♫ Ambiente</span>
-            <span class="win-handle"></span>
+            <button type="button" class="xr-btn" style="padding:2px 7px;font-size:10px;border-radius:999px;" data-action="toggle-win" data-val="audio">✕</button>
           </div>
           <div class="win-body">
             <div class="audio-track">${track.name}</div>
@@ -1854,26 +1929,32 @@
               </button>
               <button type="button" class="xr-btn" data-action="audio-next">Siguiente ⏭</button>
             </div>
+          </div>          </div>
+          <div class="win-bottom-bar" data-drag="audio">
+            <span class="drag-pill"></span>
           </div>
         </div>
 
         <div class="xr-window ${w.notes.visible ? "" : "hidden-win"} ${state.draggingWin === "notes" ? "dragging" : ""}"
              data-win="notes" data-world-yaw="${w.notes.worldYaw}" data-world-pitch="${w.notes.worldPitch}">
-          <div class="win-bar" data-drag="notes">
+          <div class="win-header">
             <span class="win-title">✦ Notas</span>
-            <span class="win-handle"></span>
+            <button type="button" class="xr-btn" style="padding:2px 7px;font-size:10px;border-radius:999px;" data-action="toggle-win" data-val="notes">✕</button>
           </div>
           <div class="win-body">
             <div class="notes-list">${notesHtml}</div>
             <button type="button" class="xr-btn" style="width:100%" data-action="voice-note">🎙 Dictar nota</button>
+          </div>          </div>
+          <div class="win-bottom-bar" data-drag="notes">
+            <span class="drag-pill"></span>
           </div>
         </div>
 
         <div class="xr-window ${w.draw.visible ? "" : "hidden-win"} ${state.draggingWin === "draw" ? "dragging" : ""}"
              data-win="draw" data-world-yaw="${w.draw.worldYaw}" data-world-pitch="${w.draw.worldPitch}">
-          <div class="win-bar" data-drag="draw">
+          <div class="win-header">
             <span class="win-title">✎ Air-Draw</span>
-            <span class="win-handle"></span>
+            <button type="button" class="xr-btn" style="padding:2px 7px;font-size:10px;border-radius:999px;" data-action="toggle-win" data-val="draw">✕</button>
           </div>
           <div class="win-body">
             <canvas class="draw-canvas" id="draw-canvas-${eyeSuffix}" width="200" height="110" data-draw-pad="1"></canvas>
@@ -1886,14 +1967,17 @@
               </div>
               <button type="button" class="xr-btn" data-action="draw-clear">Limpiar</button>
             </div>
+          </div>          </div>
+          <div class="win-bottom-bar" data-drag="draw">
+            <span class="drag-pill"></span>
           </div>
         </div>
 
         <div class="xr-window gemini-win ${w.gemini.visible ? "" : "hidden-win"} ${state.draggingWin === "gemini" ? "dragging" : ""}"
              data-win="gemini" data-world-yaw="${w.gemini.worldYaw}" data-world-pitch="${w.gemini.worldPitch}">
-          <div class="win-bar" data-drag="gemini">
+          <div class="win-header">
             <span class="win-title">✨ Gemini Feedback</span>
-            <span class="win-handle"></span>
+            <button type="button" class="xr-btn" style="padding:2px 7px;font-size:10px;border-radius:999px;" data-action="toggle-win" data-val="gemini">✕</button>
           </div>
           <div class="win-body">
             <div class="gemini-chat" id="gemini-chat-${eyeSuffix}">
@@ -1919,6 +2003,9 @@
               <input type="text" class="gemini-input" data-gemini-input="${eyeSuffix}" placeholder="Escribe feedback a Gemini…" />
               <button type="button" class="xr-btn active" data-action="gemini-send" data-val="${eyeSuffix}">➤</button>
             </div>
+          </div>          </div>
+          <div class="win-bottom-bar" data-drag="gemini">
+            <span class="drag-pill"></span>
           </div>
         </div>
 
@@ -1945,6 +2032,8 @@
         <button type="button" class="xr-btn dock-btn ${state.windows.draw.visible ? "active" : ""}" data-action="toggle-win" data-val="draw">Pizarra</button>
         <button type="button" class="xr-btn dock-btn ${state.windows.gemini.visible ? "active" : ""}" data-action="toggle-win" data-val="gemini">✨ Gemini</button>
         <button type="button" class="xr-btn dock-btn" data-action="cycle-pinch">Pinch:${state.pinchMode === "strict" ? "Est" : (state.pinchMode === "balanced" ? "Bal" : "Sua")}</button>
+        <button type="button" class="xr-btn dock-btn ${state.handOcclusion ? "active" : ""}" data-action="toggle-occ">✋ Mano</button>
+        <button type="button" class="xr-btn dock-btn ${state.showSkeleton ? "active" : ""}" data-action="toggle-skel">🦴 Esq</button>
         <button type="button" class="xr-btn dock-btn ${state.showDebug ? "active" : ""}" data-action="toggle-debug">Debug</button>
         <button type="button" class="xr-btn dock-btn ${state.isRecording ? "rec-active" : ""}" data-action="toggle-rec">${state.isRecording ? "⏹ Rec" : "● Rec"}</button>
         <button type="button" class="xr-btn dock-btn" data-action="exit">✕</button>
@@ -2054,6 +2143,15 @@
             }
             renderStages();
           }
+          break;
+        case "toggle-occ":
+          state.handOcclusion = !state.handOcclusion;
+          setHudText(state.handOcclusion ? "✋ Máscara realista ON" : "✋ Máscara OFF");
+          renderStages();
+          break;
+        case "toggle-skel":
+          state.showSkeleton = !state.showSkeleton;
+          renderStages();
           break;
         case "toggle-debug":
           state.showDebug = !state.showDebug;
@@ -2274,29 +2372,53 @@
       });
 
       if (!state.handDetected) {
+        if (state.draggingWin || state.draggingAnchorId) {
+          document.querySelectorAll(".dragging").forEach((el) => el.classList.remove("dragging"));
+        }
         state.draggingWin = null;
+        state.draggingAnchorId = null;
         state.draw.currentStroke = null;
         wasPinching = false;
         clearHoverHighlights();
         return;
       }
 
-      if (state.draggingWin) {
+      if (state.draggingWin || state.draggingAnchorId) {
         if (state.isPinching) {
-          const deltaX = state.smoothPxX - state.dragStartPxX;
-          const deltaY = state.smoothPxY - state.dragStartPxY;
-          const newYaw = state.dragStartYaw + deltaX / FOV_PX_PER_DEG;
-          const newPitch = Math.max(-55, Math.min(55, state.dragStartPitch - deltaY / FOV_PX_PER_DEG));
-          state.windows[state.draggingWin].worldYaw = Number(newYaw.toFixed(1));
-          state.windows[state.draggingWin].worldPitch = Number(newPitch.toFixed(1));
-          document.querySelectorAll(`.xr-window[data-win="${state.draggingWin}"]`).forEach((el) => {
-            el.dataset.worldYaw = state.windows[state.draggingWin].worldYaw;
-            el.dataset.worldPitch = state.windows[state.draggingWin].worldPitch;
-            el.classList.add("dragging");
-          });
+          const headDeltaYaw = shortestAngleDelta(state.gyro.relYaw, state.dragStartHeadYaw);
+          const headDeltaPitch = state.gyro.relPitch - state.dragStartHeadPitch;
+          const handDeltaYaw = (state.smoothPxX - state.dragStartPxX) / FOV_PX_PER_DEG;
+          const handDeltaPitch = -(state.smoothPxY - state.dragStartPxY) / FOV_PX_PER_DEG;
+
+          const newYaw = Number(shortestAngleDelta(state.dragStartYaw + headDeltaYaw + handDeltaYaw, 0).toFixed(1));
+          const newPitch = Number(Math.max(-60, Math.min(60, state.dragStartPitch + headDeltaPitch + handDeltaPitch)).toFixed(1));
+
+          if (state.draggingWin) {
+            state.windows[state.draggingWin].worldYaw = newYaw;
+            state.windows[state.draggingWin].worldPitch = newPitch;
+            document.querySelectorAll(`.xr-window[data-win="${state.draggingWin}"]`).forEach((el) => {
+              el.dataset.worldYaw = newYaw;
+              el.dataset.worldPitch = newPitch;
+              el.classList.add("dragging");
+            });
+          } else if (state.draggingAnchorId) {
+            const anc = state.anchors.find((a) => String(a.id) === String(state.draggingAnchorId));
+            if (anc) {
+              anc.worldYaw = Math.round(newYaw);
+              anc.worldPitch = Math.round(newPitch);
+              document.querySelectorAll(`.xr-anchor-obj[data-anchor-id="${anc.id}"]`).forEach((el) => {
+                el.dataset.worldYaw = anc.worldYaw;
+                el.dataset.worldPitch = anc.worldPitch;
+                el.classList.add("dragging");
+                const coordEl = el.querySelector(".anchor-coords");
+                if (coordEl) coordEl.textContent = `${anc.worldYaw}° · ${anc.worldPitch}°`;
+              });
+            }
+          }
         } else {
-          document.querySelectorAll(".xr-window.dragging").forEach((el) => el.classList.remove("dragging"));
+          document.querySelectorAll(".dragging").forEach((el) => el.classList.remove("dragging"));
           state.draggingWin = null;
+          state.draggingAnchorId = null;
         }
         wasPinching = state.isPinching;
         return;
@@ -2328,13 +2450,36 @@
 
       const dragBar = el && el.closest("[data-drag]");
       if (dragBar) {
+        const winKey = dragBar.dataset.drag;
+        document.querySelectorAll(`[data-drag="${winKey}"]`).forEach((b) => b.classList.add("xr-hover"));
         if (state.isPinching && !wasPinching) {
-          const winKey = dragBar.dataset.drag;
           state.draggingWin = winKey;
           state.dragStartYaw = state.windows[winKey].worldYaw;
           state.dragStartPitch = state.windows[winKey].worldPitch;
+          state.dragStartHeadYaw = state.gyro.relYaw;
+          state.dragStartHeadPitch = state.gyro.relPitch;
           state.dragStartPxX = state.smoothPxX;
           state.dragStartPxY = state.smoothPxY;
+        }
+        wasPinching = state.isPinching;
+        return;
+      }
+
+      const dragAnchorBar = el && el.closest("[data-drag-anchor]");
+      if (dragAnchorBar) {
+        const ancId = dragAnchorBar.dataset.dragAnchor;
+        document.querySelectorAll(`[data-drag-anchor="${ancId}"]`).forEach((b) => b.classList.add("xr-hover"));
+        if (state.isPinching && !wasPinching) {
+          const anc = state.anchors.find((a) => String(a.id) === String(ancId));
+          if (anc) {
+            state.draggingAnchorId = anc.id;
+            state.dragStartYaw = anc.worldYaw;
+            state.dragStartPitch = anc.worldPitch;
+            state.dragStartHeadYaw = state.gyro.relYaw;
+            state.dragStartHeadPitch = state.gyro.relPitch;
+            state.dragStartPxX = state.smoothPxX;
+            state.dragStartPxY = state.smoothPxY;
+          }
         }
         wasPinching = state.isPinching;
         return;
@@ -2394,22 +2539,112 @@
       });
     }
 
+    const FINGER_SEGMENTS = [
+      [1, 2, 0.34], [2, 3, 0.30], [3, 4, 0.25],
+      [5, 6, 0.26], [6, 7, 0.22], [7, 8, 0.19],
+      [9, 10, 0.27], [10, 11, 0.23], [11, 12, 0.19],
+      [13, 14, 0.25], [14, 15, 0.21], [15, 16, 0.18],
+      [17, 18, 0.22], [18, 19, 0.19], [19, 20, 0.16]
+    ];
+
+    function renderHandOcclusionCutout(landmarks, vw, vh, cw, ch, mirror) {
+      if (handCutoutCanvas.width !== cw || handCutoutCanvas.height !== ch) {
+        handCutoutCanvas.width = cw;
+        handCutoutCanvas.height = ch;
+      }
+      const ctx = handCutoutCtx;
+      ctx.clearRect(0, 0, cw, ch);
+      if (!landmarks || videoLeft.readyState < 2) return false;
+
+      const pts = landmarks.map((lm) => mapLandmarkToEyePx(lm, vw, vh, cw, ch, mirror));
+      const palmPx = Math.max(24, Math.hypot(pts[5].x - pts[17].x, pts[5].y - pts[17].y));
+
+      ctx.save();
+      ctx.globalCompositeOperation = "source-over";
+      ctx.fillStyle = "#ffffff";
+      ctx.strokeStyle = "#ffffff";
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+      ctx.shadowColor = "#ffffff";
+      ctx.shadowBlur = Math.max(6, palmPx * 0.15);
+
+      ctx.beginPath();
+      ctx.moveTo(pts[0].x, pts[0].y);
+      ctx.lineTo(pts[1].x, pts[1].y);
+      ctx.lineTo(pts[2].x, pts[2].y);
+      ctx.lineTo(pts[5].x, pts[5].y);
+      ctx.lineTo(pts[9].x, pts[9].y);
+      ctx.lineTo(pts[13].x, pts[13].y);
+      ctx.lineTo(pts[17].x, pts[17].y);
+      ctx.closePath();
+      ctx.fill();
+      ctx.lineWidth = palmPx * 0.24;
+      ctx.stroke();
+
+      const armDx = pts[0].x - pts[9].x;
+      const armDy = pts[0].y - pts[9].y;
+      ctx.lineWidth = palmPx * 0.64;
+      ctx.beginPath();
+      ctx.moveTo(pts[0].x, pts[0].y);
+      ctx.lineTo(pts[0].x + armDx * 0.85, pts[0].y + armDy * 0.85);
+      ctx.stroke();
+
+      for (let i = 0; i < FINGER_SEGMENTS.length; i++) {
+        const [a, b, wRatio] = FINGER_SEGMENTS[i];
+        ctx.lineWidth = Math.max(8, palmPx * wRatio);
+        ctx.beginPath();
+        ctx.moveTo(pts[a].x, pts[a].y);
+        ctx.lineTo(pts[b].x, pts[b].y);
+        ctx.stroke();
+      }
+
+      ctx.shadowBlur = 0;
+      ctx.globalCompositeOperation = "source-in";
+      const m = getCoverMetrics(vw, vh, cw, ch);
+      if (mirror) {
+        ctx.translate(cw, 0);
+        ctx.scale(-1, 1);
+      }
+      ctx.drawImage(videoLeft, m.offsetX, m.offsetY, m.renderW, m.renderH);
+      ctx.restore();
+      return true;
+    }
+
     function drawHandOverlay(landmarks) {
-      const canvases = state.mode === "sbs" ? [handCanvasLeft, handCanvasRight] : [handCanvasLeft];
+      const skelCanvases = state.mode === "sbs" ? [handCanvasLeft, handCanvasRight] : [handCanvasLeft];
+      const occCanvases = state.mode === "sbs" ? [handOccLeft, handOccRight] : [handOccLeft];
       const vw = videoLeft.videoWidth || 1280;
       const vh = videoLeft.videoHeight || 720;
 
-      canvases.forEach((c) => {
+      skelCanvases.forEach((c) => {
         const cw = c.clientWidth || 320;
         const ch = c.clientHeight || 240;
-        if (c.width !== cw || c.height !== ch) {
-          c.width = cw;
-          c.height = ch;
-        }
+        if (c.width !== cw || c.height !== ch) { c.width = cw; c.height = ch; }
         const ctx = c.getContext("2d");
         ctx.clearRect(0, 0, cw, ch);
         if (!landmarks || !state.showSkeleton) return;
         drawSkeletonOnContext(ctx, landmarks, vw, vh, cw, ch, state.mirror);
+      });
+
+      const baseW = handOccLeft.clientWidth || 320;
+      const baseH = handOccLeft.clientHeight || 240;
+      const hasCutout = state.handOcclusion && landmarks
+        ? renderHandOcclusionCutout(landmarks, vw, vh, baseW, baseH, state.mirror)
+        : false;
+
+      occCanvases.forEach((c) => {
+        const cw = c.clientWidth || 320;
+        const ch = c.clientHeight || 240;
+        if (c.width !== cw || c.height !== ch) { c.width = cw; c.height = ch; }
+        const ctx = c.getContext("2d");
+        ctx.clearRect(0, 0, cw, ch);
+        if (!hasCutout) return;
+        ctx.save();
+        ctx.shadowColor = "rgba(0, 0, 0, 0.36)";
+        ctx.shadowBlur = 14;
+        ctx.shadowOffsetY = 5;
+        ctx.drawImage(handCutoutCanvas, 0, 0, cw, ch);
+        ctx.restore();
       });
     }
 
