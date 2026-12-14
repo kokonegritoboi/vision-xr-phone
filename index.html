@@ -304,10 +304,14 @@
 
     #xr-viewport.mode-sbs .eye {
       z-index: 2;
-      border-radius: 24px !important;
-      border: 2px solid rgba(200, 255, 0, 0.78);
-      outline: 1px solid rgba(200, 255, 0, 0.28);
-      outline-offset: 4px;
+      background: transparent;
+      border-radius: 0 !important;
+    }
+
+    /* Seamless radial feathering: live camera melts smoothly into the PCB circuit border */
+    #xr-viewport.mode-sbs .cam-video {
+      -webkit-mask-image: radial-gradient(ellipse 52% 52% at 50% 50%, #000 58%, rgba(0, 0, 0, 0.82) 76%, rgba(0, 0, 0, 0.28) 90%, transparent 100%);
+      mask-image: radial-gradient(ellipse 52% 52% at 50% 50%, #000 58%, rgba(0, 0, 0, 0.82) 76%, rgba(0, 0, 0, 0.28) 90%, transparent 100%);
     }
 
     .lens-vignette {
@@ -1071,11 +1075,39 @@
         usingAbsolute: false
       },
       windows: {
-        clock:  { visible: false, worldYaw: -20, worldPitch: 6 },
-        notes:  { visible: false, worldYaw:  20, worldPitch: 6 },
-        audio:  { visible: false, worldYaw: -22, worldPitch: -14 },
-        draw:   { visible: false, worldYaw:  22, worldPitch: -14 },
-        gemini: { visible: true,  worldYaw:  16, worldPitch: 2 }
+        clock:  { visible: false, worldYaw: -20, worldPitch: 6, scale: 1.0 },
+        notes:  { visible: false, worldYaw:  20, worldPitch: 6, scale: 1.0 },
+        audio:  { visible: false, worldYaw: -22, worldPitch: -14, scale: 1.0 },
+        draw:   { visible: false, worldYaw:  22, worldPitch: -14, scale: 1.0 },
+        gemini: { visible: true,  worldYaw:  16, worldPitch: 2, scale: 1.0 }
+      },
+      spawnedObjs: [],
+      draggingSpawnId: null,
+      twoHandScale: {
+        active: false,
+        kind: null, // "win" | "spawn"
+        id: null,
+        startDist: 1,
+        startDx: 1,
+        startDy: 1,
+        startAngle: 0,
+        startScale: 1,
+        startScaleX: 1,
+        startScaleY: 1,
+        startRot: 0,
+        els: [],
+        h0x: 0, h0y: 0, h1x: 0, h1y: 0,
+        label: ""
+      },
+      palmMenu: {
+        visible: false,
+        cx: 0,
+        cy: 0,
+        hoverIdx: -1,
+        pokeStartMs: 0,
+        pokeProgress: 0,
+        cooldownUntil: 0,
+        dirtyCanvas: false
       },
       gemini: {
         apiKey: loadGeminiKey(),
@@ -1785,15 +1817,19 @@
 
       try {
         let rawReply;
-        try {
-          rawReply = await callGeminiModel("gemini-2.5-flash", state.gemini.apiKey, payload);
-        } catch (err) {
-          if (err.status === 404) {
-            rawReply = await callGeminiModel("gemini-2.0-flash", state.gemini.apiKey, payload);
-          } else {
-            throw err;
+        const gemModels = ["gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.0-flash"];
+        let lastGemErr = null;
+        for (let mi = 0; mi < gemModels.length; mi++) {
+          try {
+            rawReply = await callGeminiModel(gemModels[mi], state.gemini.apiKey, payload);
+            lastGemErr = null;
+            break;
+          } catch (err) {
+            lastGemErr = err;
+            if (err.status !== 404 && err.status !== 400) break;
           }
         }
+        if (lastGemErr) throw lastGemErr;
         const finalReply = applyGeminiTuning(rawReply);
         state.gemini.messages.push({ role: "ai", text: finalReply });
         speakSpanish(finalReply);
@@ -1871,6 +1907,50 @@
 
     function escapeHtml(str) {
       return String(str).replace(/[&<>"']/g, (m) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
+    }
+
+
+    const PALM_SPAWN_PRESETS = [
+      { type: "cube",   short: "◇", label: "CUBO"  },
+      { type: "orb",    short: "◎", label: "ORBE"  },
+      { type: "panel",  short: "▣", label: "PANEL" },
+      { type: "prism",  short: "◬", label: "PRISMA"}
+    ];
+
+    function getSpawnSvg(type) {
+      if (type === "orb") {
+        return `<svg class="spawn-svg" viewBox="0 0 80 80"><g fill="none" stroke="#C8FF00" stroke-width="1.6"><circle cx="40" cy="40" r="28"/><ellipse cx="40" cy="40" rx="28" ry="11"/><ellipse cx="40" cy="40" rx="11" ry="28"/><circle cx="40" cy="40" r="6" fill="#C8FF00"/></g></svg>`;
+      }
+      if (type === "panel") {
+        return `<svg class="spawn-svg" viewBox="0 0 80 80"><g fill="none" stroke="#C8FF00" stroke-width="1.6"><rect x="10" y="16" width="60" height="48"/><line x1="10" y1="28" x2="70" y2="28"/><line x1="18" y1="38" x2="54" y2="38"/><line x1="18" y1="47" x2="62" y2="47"/><line x1="18" y1="55" x2="42" y2="55"/></g></svg>`;
+      }
+      if (type === "prism") {
+        return `<svg class="spawn-svg" viewBox="0 0 80 80"><g fill="none" stroke="#C8FF00" stroke-width="1.6"><polygon points="40,10 68,62 12,62"/><line x1="40" y1="10" x2="40" y2="46"/><line x1="40" y1="46" x2="12" y2="62"/><line x1="40" y1="46" x2="68" y2="62"/></g></svg>`;
+      }
+      return `<svg class="spawn-svg" viewBox="0 0 80 80"><g fill="none" stroke="#C8FF00" stroke-width="1.6"><polygon points="40,10 66,24 66,54 40,68 14,54 14,24"/><polyline points="14,24 40,38 66,24"/><line x1="40" y1="38" x2="40" y2="68"/></g></svg>`;
+    }
+
+    function spawnPalmObject(preset, screenX, screenY) {
+      const cw = perfCache.eyeW || 360;
+      const ch = perfCache.eyeH || 360;
+      const dYaw = (screenX - cw * 0.5) / FOV_PX_PER_DEG;
+      const dPitch = -(screenY - ch * 0.5) / FOV_PX_PER_DEG;
+      const wYaw = Number(shortestAngleDelta(state.gyro.relYaw + dYaw, 0).toFixed(1));
+      const wPitch = Number(Math.max(-55, Math.min(55, state.gyro.relPitch + dPitch)).toFixed(1));
+      state.spawnedObjs.push({
+        id: Date.now() + Math.floor(Math.random() * 999),
+        type: preset.type,
+        label: preset.label,
+        worldYaw: wYaw,
+        worldPitch: wPitch,
+        scaleX: 1.0,
+        scaleY: 1.0,
+        rot: 0
+      });
+      if (state.spawnedObjs.length > 8) state.spawnedObjs.shift();
+      playRadialBeep(860, 0.08);
+      setHudText(`✓ ${preset.short} ${preset.label} CREADO`);
+      renderStages();
     }
 
     function buildStageHTML(eyeSuffix) {
@@ -1993,6 +2073,16 @@
         </div>
 
         ${anchorsHtml}
+        ${state.spawnedObjs.map((o) => `
+          <div class="xr-spawn-obj ${String(state.draggingSpawnId) === String(o.id) ? "dragging" : ""}"
+               data-spawn-id="${o.id}" data-drag-spawn="${o.id}"
+               data-world-yaw="${o.worldYaw}" data-world-pitch="${o.worldPitch}"
+               data-scale-x="${o.scaleX}" data-scale-y="${o.scaleY}" data-rot="${o.rot}">
+            <button type="button" class="xr-btn spawn-del" data-action="del-spawn" data-id="${o.id}">✕</button>
+            ${getSpawnSvg(o.type)}
+            <div class="spawn-meta">${o.label}</div>
+          </div>
+        `).join("")}
       `;
     }
 
@@ -2090,6 +2180,10 @@
           break;
         case "drop-anchor":
           dropSpatialAnchorHere();
+          break;
+        case "del-spawn":
+          state.spawnedObjs = state.spawnedObjs.filter((o) => String(o.id) !== String(id));
+          renderStages();
           break;
         case "del-anchor":
           removeAnchor(id);
@@ -2302,8 +2396,8 @@
         if (!Number.isFinite(targetRoll)) targetRoll = 0;
         targetRoll = Math.max(-55, Math.min(55, targetRoll));
         const rollDelta = shortestAngleDelta(targetRoll, state.gyro.relRoll);
-        if (Math.abs(rollDelta) > 0.15) {
-          state.gyro.relRoll += rollDelta * 0.28;
+        if (Math.abs(rollDelta) > 0.35) {
+          state.gyro.relRoll += rollDelta * 0.18;
         }
 
         if (state.gyro.originYaw === null) {
@@ -2324,8 +2418,19 @@
 
         state.gyro.yaw = rawYaw;
         state.gyro.pitch = rawPitch;
-        state.gyro.relYaw = shortestAngleDelta(rawYaw, state.gyro.originYaw);
-        state.gyro.relPitch = rawPitch - state.gyro.originPitch;
+        const targetYaw = shortestAngleDelta(rawYaw, state.gyro.originYaw);
+        const targetPitch = rawPitch - state.gyro.originPitch;
+        const dy = shortestAngleDelta(targetYaw, state.gyro.relYaw);
+        const dp = targetPitch - state.gyro.relPitch;
+        // Adaptive velocity-aware low-pass filter + 0.22° micro-deadband: kills MEMS/magnetometer shaking!
+        if (Math.abs(dy) > 0.22) {
+          const alphaY = Math.min(0.55, Math.max(0.13, Math.abs(dy) / 7.5));
+          state.gyro.relYaw = shortestAngleDelta(state.gyro.relYaw + dy * alphaY, 0);
+        }
+        if (Math.abs(dp) > 0.22) {
+          const alphaP = Math.min(0.55, Math.max(0.13, Math.abs(dp) / 7.5));
+          state.gyro.relPitch += dp * alphaP;
+        }
       };
 
       const startListeners = () => {
@@ -2364,7 +2469,7 @@
       const relYaw = state.gyro.relYaw;
       const relPitch = state.gyro.relPitch;
       const relRoll = state.gyro.relRoll || 0;
-      if (!force && !state.draggingWin && !state.draggingAnchorId &&
+      if (!force && !state.draggingWin && !state.draggingAnchorId && !state.draggingSpawnId && !state.twoHandScale.active &&
           Math.abs(relYaw - perfCache.lastProjYaw) < 0.08 &&
           Math.abs(relPitch - perfCache.lastProjPitch) < 0.08 &&
           Math.abs(relRoll - perfCache.lastProjRoll) < 0.15) {
@@ -2404,14 +2509,24 @@
             el._lastVis = true;
           }
 
-          const screenX = Math.round((cx + dYaw * FOV_PX_PER_DEG + depthOffset) * 2) * 0.5;
-          const screenY = Math.round((cy - dPitch * FOV_PX_PER_DEG) * 2) * 0.5;
+          const screenX = Math.round(cx + dYaw * FOV_PX_PER_DEG + depthOffset);
+          const screenY = Math.round(cy - dPitch * FOV_PX_PER_DEG);
           const rollQ = Math.round(state.gyro.relRoll * 2) * 0.5;
-          if (force || el._lastX !== screenX || el._lastY !== screenY || el._lastRoll !== rollQ) {
+          const winKey = el.dataset.win;
+          const wScale = (winKey && state.windows[winKey]) ? (state.windows[winKey].scale || 1) : 1;
+          const sx = el.dataset.scaleX ? Number(el.dataset.scaleX) : wScale;
+          const sy = el.dataset.scaleY ? Number(el.dataset.scaleY) : wScale;
+          const objRot = el.dataset.rot ? Number(el.dataset.rot) : 0;
+          const totalRot = Math.round((rollQ + objRot) * 2) * 0.5;
+          const sxQ = Math.round(sx * uiScale * 100) / 100;
+          const syQ = Math.round(sy * uiScale * 100) / 100;
+          if (force || el._lastX !== screenX || el._lastY !== screenY || el._lastRoll !== totalRot || el._lastSX !== sxQ || el._lastSY !== syQ) {
             el._lastX = screenX;
             el._lastY = screenY;
-            el._lastRoll = rollQ;
-            el.style.transform = `translate3d(${screenX}px, ${screenY}px, 0) translate(-50%, -50%) rotate(${rollQ}deg) scale(${uiScale})`;
+            el._lastRoll = totalRot;
+            el._lastSX = sxQ;
+            el._lastSY = syQ;
+            el.style.transform = `translate3d(${screenX}px, ${screenY}px, 0) translate(-50%, -50%) rotate(${totalRot}deg) scale(${sxQ}, ${syQ})`;
           }
         }
       }
@@ -2495,26 +2610,27 @@
         cursorRight2.classList.toggle("pinching", state.secPinching);
       }
 
-      if (!state.handDetected || state.handMenu.open) {
-        if (state.handMenu.open) {
+      if (!state.handDetected || state.handMenu.open || state.twoHandScale.active || state.palmMenu.visible) {
+        if (state.handMenu.open || state.twoHandScale.active || state.palmMenu.visible) {
           cursorLeft.classList.remove("visible", "pinching");
           if (state.mode === "sbs") cursorRight.classList.remove("visible", "pinching");
           clearHoverHighlights();
           wasPinching = false;
           return;
         }
-        if (state.draggingWin || state.draggingAnchorId) {
+        if (state.draggingWin || state.draggingAnchorId || state.draggingSpawnId) {
           document.querySelectorAll(".dragging").forEach((el) => el.classList.remove("dragging"));
         }
         state.draggingWin = null;
         state.draggingAnchorId = null;
+        state.draggingSpawnId = null;
         state.draw.currentStroke = null;
         wasPinching = false;
         clearHoverHighlights();
         return;
       }
 
-      if (state.draggingWin || state.draggingAnchorId) {
+      if (state.draggingWin || state.draggingAnchorId || state.draggingSpawnId) {
         if (state.isPinching) {
           const headDeltaYaw = shortestAngleDelta(state.gyro.relYaw, state.dragStartHeadYaw);
           const headDeltaPitch = state.gyro.relPitch - state.dragStartHeadPitch;
@@ -2531,6 +2647,16 @@
               const el = state.dragEls[i];
               el.dataset.worldYaw = newYaw;
               el.dataset.worldPitch = newPitch;
+            }
+          } else if (state.draggingSpawnId) {
+            const sp = state.spawnedObjs.find((o) => String(o.id) === String(state.draggingSpawnId));
+            if (sp) {
+              sp.worldYaw = newYaw;
+              sp.worldPitch = newPitch;
+              for (let i = 0; i < state.dragEls.length; i++) {
+                state.dragEls[i].dataset.worldYaw = newYaw;
+                state.dragEls[i].dataset.worldPitch = newPitch;
+              }
             }
           } else if (state.draggingAnchorId) {
             const anc = state.anchors.find((a) => String(a.id) === String(state.draggingAnchorId));
@@ -2552,6 +2678,7 @@
           state.dragCoordEls = [];
           state.draggingWin = null;
           state.draggingAnchorId = null;
+          state.draggingSpawnId = null;
         }
         wasPinching = state.isPinching;
         return;
@@ -2605,6 +2732,27 @@
           state.dragStartHeadPitch = state.gyro.relPitch;
           state.dragStartPxX = state.smoothPxX;
           state.dragStartPxY = state.smoothPxY;
+        }
+        wasPinching = state.isPinching;
+        return;
+      }
+
+      const dragSpawnEl = el && !el.closest("[data-action]") && el.closest("[data-drag-spawn]");
+      if (dragSpawnEl) {
+        const spId = dragSpawnEl.dataset.dragSpawn;
+        if (state.isPinching && !wasPinching) {
+          const sp = state.spawnedObjs.find((o) => String(o.id) === String(spId));
+          if (sp) {
+            state.draggingSpawnId = sp.id;
+            state.dragEls = Array.from(document.querySelectorAll(`.xr-spawn-obj[data-spawn-id="${sp.id}"]`));
+            state.dragEls.forEach((e) => e.classList.add("dragging"));
+            state.dragStartYaw = sp.worldYaw;
+            state.dragStartPitch = sp.worldPitch;
+            state.dragStartHeadYaw = state.gyro.relYaw;
+            state.dragStartHeadPitch = state.gyro.relPitch;
+            state.dragStartPxX = state.smoothPxX;
+            state.dragStartPxY = state.smoothPxY;
+          }
         }
         wasPinching = state.isPinching;
         return;
@@ -2736,13 +2884,13 @@
       } else {
         state.handIntentFrames = Math.max(0, state.handIntentFrames - 2);
       }
-      state.handIntentActive = state.handIntentFrames >= 2;
+      state.handIntentActive = state.handIntentFrames >= 1;
       return state.handIntentActive;
     }
 
     // ==================== CLASSIC RESPONSIVE + DUAL-HAND PINCH ENGINE (v5.3) ====================
     const PINCH_PROFILES = {
-      classic:  { ratioStart: 0.46, ratioEnd: 0.60, maxMeters: 0.055, startFrames: 2, endFrames: 2, minConf: 0.42, useStrictGuards: false },
+      classic:  { ratioStart: 0.50, ratioEnd: 0.64, maxMeters: 0.062, startFrames: 1, endFrames: 2, minConf: 0.38, useStrictGuards: false },
       balanced: { ratioStart: 0.38, ratioEnd: 0.52, maxMeters: 0.038, startFrames: 2, endFrames: 2, minConf: 0.55, useStrictGuards: true },
       strict:   { ratioStart: 0.30, ratioEnd: 0.44, maxMeters: 0.029, startFrames: 4, endFrames: 2, minConf: 0.72, useStrictGuards: true }
     };
@@ -3227,6 +3375,271 @@
       }
     }
 
+
+    // ==================== TWO-HAND PINCH-TO-RESIZE & STRETCH + OPEN-PALM POKE MENU (v7.0) ====================
+    function findScalableTargetAt(eyeX, eyeY) {
+      const eyeRect = perfCache.eyeRect || eyeLeft.getBoundingClientRect();
+      const sx = eyeRect.width / (perfCache.eyeW || 1);
+      const sy = eyeRect.height / (perfCache.eyeH || 1);
+      const el = document.elementFromPoint(eyeRect.left + eyeX * sx, eyeRect.top + eyeY * sy);
+      if (!el) return null;
+      const spEl = el.closest(".xr-spawn-obj[data-spawn-id]");
+      if (spEl) return { kind: "spawn", id: spEl.dataset.spawnId };
+      const winEl = el.closest(".xr-window[data-win]");
+      if (winEl) return { kind: "win", id: winEl.dataset.win };
+      return null;
+    }
+
+    function updateTwoHandScaling(smoothedHands, handPinches, vw, vh, cw, ch) {
+      const th = state.twoHandScale;
+      if (smoothedHands.length < 2 || state.handMenu.open) {
+        if (th.active) {
+          th.els.forEach((e) => e.classList.remove("scaling"));
+          th.active = false;
+          th.els = [];
+          clearHandMenuCanvases();
+        }
+        return false;
+      }
+
+      const bothPinching = handPinches[0].wantsPinch && handPinches[1].wantsPinch;
+      if (!bothPinching) {
+        if (th.active) {
+          th.els.forEach((e) => e.classList.remove("scaling"));
+          th.active = false;
+          th.els = [];
+          clearHandMenuCanvases();
+        }
+        return false;
+      }
+
+      const p0t = mapLandmarkToEyePx(smoothedHands[0][4], vw, vh, cw, ch, state.mirror);
+      const p0i = mapLandmarkToEyePx(smoothedHands[0][8], vw, vh, cw, ch, state.mirror);
+      const p1t = mapLandmarkToEyePx(smoothedHands[1][4], vw, vh, cw, ch, state.mirror);
+      const p1i = mapLandmarkToEyePx(smoothedHands[1][8], vw, vh, cw, ch, state.mirror);
+      const h0x = (p0t.x + p0i.x) * 0.5, h0y = (p0t.y + p0i.y) * 0.5;
+      const h1x = (p1t.x + p1i.x) * 0.5, h1y = (p1t.y + p1i.y) * 0.5;
+      const midX = (h0x + h1x) * 0.5, midY = (h0y + h1y) * 0.5;
+      const dx = Math.abs(h1x - h0x);
+      const dy = Math.abs(h1y - h0y);
+      const dist = Math.max(18, Math.hypot(h1x - h0x, h1y - h0y));
+      const angle = Math.atan2(h1y - h0y, h1x - h0x) * (180 / Math.PI);
+
+      th.h0x = h0x; th.h0y = h0y; th.h1x = h1x; th.h1y = h1y;
+
+      if (!th.active) {
+        // Check midpoint, hand 0, or hand 1 for a window or spawned object
+        const hit = findScalableTargetAt(midX, midY) || findScalableTargetAt(h0x, h0y) || findScalableTargetAt(h1x, h1y);
+        if (!hit) return false;
+        // Cancel any 1-hand drag
+        state.draggingWin = null;
+        state.draggingAnchorId = null;
+        state.draggingSpawnId = null;
+        th.active = true;
+        th.kind = hit.kind;
+        th.id = hit.id;
+        th.startDist = dist;
+        th.startDx = Math.max(24, dx);
+        th.startDy = Math.max(24, dy);
+        th.startAngle = angle;
+        if (hit.kind === "win") {
+          const w = state.windows[hit.id];
+          th.startScale = (w && w.scale) || 1.0;
+          th.els = Array.from(document.querySelectorAll(`.xr-window[data-win="${hit.id}"]`));
+        } else {
+          const sp = state.spawnedObjs.find((o) => String(o.id) === String(hit.id));
+          th.startScaleX = sp ? sp.scaleX : 1.0;
+          th.startScaleY = sp ? sp.scaleY : 1.0;
+          th.startRot = sp ? sp.rot : 0;
+          th.els = Array.from(document.querySelectorAll(`.xr-spawn-obj[data-spawn-id="${hit.id}"]`));
+        }
+        th.els.forEach((e) => e.classList.add("scaling"));
+      }
+
+      if (th.kind === "win" && state.windows[th.id]) {
+        const sc = Math.max(0.55, Math.min(2.0, th.startScale * (dist / th.startDist)));
+        state.windows[th.id].scale = Number(sc.toFixed(2));
+        th.label = `SCALE ${Math.round(sc * 100)}%`;
+      } else if (th.kind === "spawn") {
+        const sp = state.spawnedObjs.find((o) => String(o.id) === String(th.id));
+        if (sp) {
+          const ratioX = Math.max(24, dx) / th.startDx;
+          const ratioY = Math.max(24, dy) / th.startDy;
+          const uniform = dist / th.startDist;
+          // Blend directional stretch (X/Y) with overall spread so stretching feels intuitive!
+          sp.scaleX = Number(Math.max(0.45, Math.min(2.8, th.startScaleX * (ratioX * 0.65 + uniform * 0.35))).toFixed(2));
+          sp.scaleY = Number(Math.max(0.45, Math.min(2.8, th.startScaleY * (ratioY * 0.65 + uniform * 0.35))).toFixed(2));
+          sp.rot = Math.round(th.startRot + shortestAngleDelta(angle, th.startAngle));
+          for (let i = 0; i < th.els.length; i++) {
+            th.els[i].dataset.scaleX = sp.scaleX;
+            th.els[i].dataset.scaleY = sp.scaleY;
+            th.els[i].dataset.rot = sp.rot;
+          }
+          th.label = `X:${sp.scaleX.toFixed(1)} Y:${sp.scaleY.toFixed(1)}`;
+        }
+      }
+
+      // Draw live 2-hand stretch bar on handMenu canvases
+      state.handMenu.dirtyCanvas = true;
+      const drawBar = (ctx, w, h) => {
+        ctx.clearRect(0, 0, w, h);
+        ctx.save();
+        ctx.strokeStyle = "#C8FF00";
+        ctx.lineWidth = 2;
+        ctx.setLineDash([5, 4]);
+        ctx.beginPath();
+        ctx.moveTo(th.h0x, th.h0y);
+        ctx.lineTo(th.h1x, th.h1y);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.fillStyle = "#C8FF00";
+        ctx.fillRect(midX - 42, midY - 11, 84, 22);
+        ctx.fillStyle = "#050606";
+        ctx.font = '700 10px "JetBrains Mono", monospace';
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(th.label, midX, midY);
+        ctx.restore();
+      };
+      drawBar(handMenuLeft.getContext("2d"), handMenuLeft.width || cw, handMenuLeft.height || ch);
+      if (state.mode === "sbs") drawBar(handMenuRight.getContext("2d"), handMenuRight.width || cw, handMenuRight.height || ch);
+      return true;
+    }
+
+    function updatePalmTouchMenu(smoothedHands, worldHands, vw, vh, cw, ch, now) {
+      const pm = state.palmMenu;
+      if (smoothedHands.length < 2 || state.handMenu.open || state.twoHandScale.active || state.draggingWin || state.draggingSpawnId || state.draggingAnchorId) {
+        if (pm.visible) {
+          pm.visible = false;
+          pm.hoverIdx = -1;
+          pm.pokeProgress = 0;
+          if (!state.handMenu.open && !state.twoHandScale.active) clearHandMenuCanvases();
+        }
+        return false;
+      }
+
+      const fg0 = detectFingerStates(smoothedHands[0], worldHands[0], vw, vh);
+      const fg1 = detectFingerStates(smoothedHands[1], worldHands[1], vw, vh);
+
+      // One hand open palm (4+ fingers extended) while the other hand is NOT a full open palm (pointing/poking!)
+      let palmIdx = -1;
+      if (fg0.isOpenPalm && !fg1.isOpenPalm) palmIdx = 0;
+      else if (fg1.isOpenPalm && !fg0.isOpenPalm) palmIdx = 1;
+
+      if (palmIdx < 0) {
+        if (pm.visible) {
+          pm.visible = false;
+          pm.hoverIdx = -1;
+          pm.pokeProgress = 0;
+          clearHandMenuCanvases();
+        }
+        return false;
+      }
+
+      const pokeIdx = 1 - palmIdx;
+      const palmLm = smoothedHands[palmIdx];
+      const pokeLm = smoothedHands[pokeIdx];
+
+      const p0 = mapLandmarkToEyePx(palmLm[0], vw, vh, cw, ch, state.mirror);
+      const p5 = mapLandmarkToEyePx(palmLm[5], vw, vh, cw, ch, state.mirror);
+      const p9 = mapLandmarkToEyePx(palmLm[9], vw, vh, cw, ch, state.mirror);
+      const p13 = mapLandmarkToEyePx(palmLm[13], vw, vh, cw, ch, state.mirror);
+      const p17 = mapLandmarkToEyePx(palmLm[17], vw, vh, cw, ch, state.mirror);
+      const tx = (p0.x + p5.x + p9.x + p13.x + p17.x) * 0.2;
+      const ty = (p0.y + p5.y + p9.y + p13.y + p17.y) * 0.2;
+
+      if (!pm.visible) {
+        pm.cx = tx; pm.cy = ty;
+        pm.visible = true;
+      } else {
+        pm.cx += (tx - pm.cx) * 0.28;
+        pm.cy += (ty - pm.cy) * 0.28;
+      }
+
+      const pokeTip = mapLandmarkToEyePx(pokeLm[8], vw, vh, cw, ch, state.mirror);
+      const isSbs = state.mode === "sbs";
+      const sc = isSbs ? 0.78 : 1.0;
+      const tileW = 48 * sc, tileH = 38 * sc, gap = 6 * sc;
+      const totalW = tileW * 2 + gap, totalH = tileH * 2 + gap;
+      const x0 = Math.max(10, Math.min(cw - totalW - 10, pm.cx - totalW * 0.5));
+      const y0 = Math.max(10, Math.min(ch - totalH - 10, pm.cy - totalH * 0.5));
+
+      let hitIdx = -1;
+      for (let i = 0; i < 4; i++) {
+        const col = i % 2, row = Math.floor(i / 2);
+        const rx = x0 + col * (tileW + gap);
+        const ry = y0 + row * (tileH + gap);
+        if (pokeTip.x >= rx - 6 && pokeTip.x <= rx + tileW + 6 && pokeTip.y >= ry - 6 && pokeTip.y <= ry + tileH + 6) {
+          hitIdx = i;
+          break;
+        }
+      }
+
+      if (hitIdx >= 0 && now >= pm.cooldownUntil) {
+        if (pm.hoverIdx !== hitIdx) {
+          pm.hoverIdx = hitIdx;
+          pm.pokeStartMs = now;
+          pm.pokeProgress = 0;
+        } else {
+          pm.pokeProgress = Math.min(1, (now - pm.pokeStartMs) / 220);
+          if (pm.pokeProgress >= 1) {
+            spawnPalmObject(PALM_SPAWN_PRESETS[hitIdx], pm.cx, pm.cy);
+            pm.cooldownUntil = now + 950;
+            pm.hoverIdx = -1;
+            pm.pokeProgress = 0;
+          }
+        }
+      } else {
+        pm.hoverIdx = -1;
+        pm.pokeProgress = 0;
+      }
+
+      state.handMenu.dirtyCanvas = true;
+      const drawPalmTiles = (ctx, w, h) => {
+        ctx.clearRect(0, 0, w, h);
+        ctx.save();
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        for (let i = 0; i < 4; i++) {
+          const preset = PALM_SPAWN_PRESETS[i];
+          const col = i % 2, row = Math.floor(i / 2);
+          const rx = x0 + col * (tileW + gap);
+          const ry = y0 + row * (tileH + gap);
+          const hot = pm.hoverIdx === i;
+          ctx.fillStyle = hot ? "#C8FF00" : "rgba(7, 8, 8, 0.88)";
+          ctx.fillRect(rx, ry, tileW, tileH);
+          ctx.strokeStyle = hot ? "#FFFFFF" : "#C8FF00";
+          ctx.lineWidth = hot ? 2 : 1.2;
+          ctx.strokeRect(rx, ry, tileW, tileH);
+
+          if (hot && pm.pokeProgress > 0.02) {
+            ctx.fillStyle = "rgba(255, 255, 255, 0.35)";
+            ctx.fillRect(rx, ry + tileH - 4 * sc, tileW * pm.pokeProgress, 4 * sc);
+          }
+
+          ctx.fillStyle = hot ? "#050606" : "#C8FF00";
+          ctx.font = `700 ${Math.round(13 * sc)}px "JetBrains Mono", monospace`;
+          ctx.fillText(preset.short, rx + tileW * 0.5, ry + tileH * 0.36);
+
+          ctx.fillStyle = hot ? "#050606" : "#ECEEE8";
+          ctx.font = `700 ${Math.round(8.5 * sc)}px "Chakra Petch", sans-serif`;
+          ctx.fillText(preset.label, rx + tileW * 0.5, ry + tileH * 0.72);
+        }
+        // Highlight other hand's index fingertip dot
+        ctx.fillStyle = "#FFFFFF";
+        ctx.strokeStyle = "#C8FF00";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(pokeTip.x, pokeTip.y, 5 * sc, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      };
+      drawPalmTiles(handMenuLeft.getContext("2d"), handMenuLeft.width || cw, handMenuLeft.height || ch);
+      if (state.mode === "sbs") drawPalmTiles(handMenuRight.getContext("2d"), handMenuRight.width || cw, handMenuRight.height || ch);
+      return true;
+    }
+
     function updateDebugOverlay() {
       if (!state.showDebug) return;
       const now = performance.now();
@@ -3263,7 +3676,7 @@
 
       if (handLandmarker && videoLeft.readyState >= 2 && videoLeft.currentTime !== lastVideoTime) {
         lastVideoTime = videoLeft.currentTime;
-        const mpInterval = (state.isPinching || state.draggingWin || state.draggingAnchorId || state.handMenu.open) ? 32 : 48;
+        const mpInterval = state.handDetected ? 30 : 50;
         if ((now - perfCache.lastMpTime) < mpInterval) {
           processPointerInteraction();
         } else if (perfCache.mpMs > 28 && (++perfCache.mpSkipCounter % 2 === 1)) {
@@ -3396,7 +3809,11 @@
               if (fg1.isFist && !fg0.isFist) menuHandIdx = 1;
               else if (fg0.isFist) menuHandIdx = 0;
             }
-            updateHandRadialMenu((intentOk || state.handMenu.open) ? smoothedHands[menuHandIdx] : null, worldHands[menuHandIdx], vw, vh, cw, ch, now);
+            const isScaling2H = updateTwoHandScaling(smoothedHands, handPinches, vw, vh, cw, ch);
+            const isPalmPoke = !isScaling2H && updatePalmTouchMenu(smoothedHands, worldHands, vw, vh, cw, ch, now);
+            if (!isScaling2H && !isPalmPoke) {
+              updateHandRadialMenu((intentOk || state.handMenu.open) ? smoothedHands[menuHandIdx] : null, worldHands[menuHandIdx], vw, vh, cw, ch, now);
+            }
           } else {
             state.handMissFrames++;
             if (state.handMissFrames > 3) {
