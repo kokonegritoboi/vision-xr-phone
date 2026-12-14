@@ -3,16 +3,16 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="theme-color" content="#07080d" />
+  <meta name="theme-color" content="#000000" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <title>VisionXR Phone — Spatial Hand-Tracking HUD</title>
+  <title>VisionXR Phone v3 — Óptica VR + Anclas 360°</title>
   <style>
     :root {
-      --glass-bg: rgba(24, 28, 38, 0.58);
-      --glass-bg-strong: rgba(18, 22, 32, 0.80);
-      --glass-border: rgba(255, 255, 255, 0.22);
-      --glass-highlight: rgba(255, 255, 255, 0.38);
+      --glass-bg: rgba(20, 24, 34, 0.62);
+      --glass-bg-strong: rgba(14, 18, 28, 0.84);
+      --glass-border: rgba(255, 255, 255, 0.24);
+      --glass-highlight: rgba(255, 255, 255, 0.36);
       --accent: #38bdf8;
       --accent-glow: rgba(56, 189, 248, 0.45);
       --ok: #34d399;
@@ -35,7 +35,7 @@
       width: 100%;
       height: 100%;
       overflow: hidden;
-      background: #06070b;
+      background: #000000;
       color: var(--text);
       font-family: var(--font);
     }
@@ -47,7 +47,7 @@
       display: flex;
       align-items: center;
       justify-content: center;
-      padding: 20px;
+      padding: 18px;
       background:
         radial-gradient(circle at 20% 20%, rgba(56, 189, 248, 0.16), transparent 45%),
         radial-gradient(circle at 80% 80%, rgba(129, 140, 248, 0.16), transparent 45%),
@@ -62,11 +62,11 @@
     .setup-card {
       width: 100%;
       max-width: 480px;
-      padding: 26px 22px;
-      border-radius: 28px;
-      background: rgba(20, 24, 34, 0.84);
+      padding: 24px 20px;
+      border-radius: 26px;
+      background: rgba(20, 24, 34, 0.86);
       border: 1px solid rgba(255, 255, 255, 0.16);
-      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.15);
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.15);
       backdrop-filter: blur(24px);
     }
 
@@ -87,7 +87,7 @@
     }
 
     .setup-card h1 {
-      font-size: 24px;
+      font-size: 23px;
       font-weight: 700;
       letter-spacing: -0.02em;
       margin-bottom: 6px;
@@ -97,11 +97,11 @@
       font-size: 13px;
       line-height: 1.5;
       color: var(--muted);
-      margin-bottom: 18px;
+      margin-bottom: 16px;
     }
 
     .field {
-      margin-bottom: 14px;
+      margin-bottom: 13px;
     }
 
     .field label {
@@ -187,11 +187,6 @@
       font-weight: 700;
       cursor: pointer;
       box-shadow: 0 10px 28px rgba(56, 189, 248, 0.35);
-      transition: transform 0.15s ease, opacity 0.15s ease;
-    }
-
-    #btn-start:active {
-      transform: scale(0.98);
     }
 
     #btn-start:disabled {
@@ -211,33 +206,84 @@
       position: fixed;
       inset: 0;
       display: flex;
+      align-items: center;
+      justify-content: center;
       width: 100vw;
       height: 100vh;
-      background: #000;
+      background: #000000;
       overflow: hidden;
+    }
+
+    #center-divider {
+      position: fixed;
+      top: 0;
+      bottom: 0;
+      left: 50%;
+      width: 2px;
+      margin-left: -1px;
+      background: rgba(255, 255, 255, 0.38);
+      z-index: 30;
+      pointer-events: none;
+      display: none;
+    }
+
+    #xr-viewport.mode-sbs #center-divider {
+      display: block;
+    }
+
+    .eye-slot {
+      position: relative;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #000000;
+      overflow: hidden;
+    }
+
+    #xr-viewport.mode-mono #slot-left {
+      width: 100%;
+    }
+
+    #xr-viewport.mode-mono #slot-right {
+      display: none;
+    }
+
+    #xr-viewport.mode-sbs .eye-slot {
+      width: 50%;
     }
 
     .eye {
       position: relative;
+      width: 100%;
       height: 100%;
       overflow: hidden;
       background: #000;
-    }
-
-    #xr-viewport.mode-mono #eye-left {
-      width: 100%;
-    }
-
-    #xr-viewport.mode-mono #eye-right {
-      display: none;
+      will-change: transform;
     }
 
     #xr-viewport.mode-sbs .eye {
-      width: 50%;
+      border-radius: 34px;
+      box-shadow: inset 0 0 42px 14px rgba(0, 0, 0, 0.88);
     }
 
-    #xr-viewport.mode-sbs #eye-left {
-      border-right: 1px solid rgba(255, 255, 255, 0.14);
+    .lens-vignette {
+      position: absolute;
+      inset: 0;
+      z-index: 12;
+      pointer-events: none;
+      display: none;
+      background: radial-gradient(
+        ellipse at center,
+        transparent 58%,
+        rgba(0, 0, 0, 0.38) 80%,
+        rgba(0, 0, 0, 0.94) 100%
+      );
+      border-radius: inherit;
+    }
+
+    #xr-viewport.mode-sbs .lens-vignette {
+      display: block;
     }
 
     .cam-video {
@@ -263,33 +309,45 @@
       z-index: 2;
     }
 
+    .scan-grid {
+      position: absolute;
+      inset: 0;
+      z-index: 4;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.25s ease;
+      background-image:
+        linear-gradient(rgba(56, 189, 248, 0.22) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(56, 189, 248, 0.22) 1px, transparent 1px);
+      background-size: 36px 36px;
+    }
+
+    .scan-grid.active {
+      opacity: 1;
+    }
+
     .spatial-stage {
       position: absolute;
       inset: 0;
-      z-index: 3;
-      will-change: transform;
-      transform-origin: center center;
+      z-index: 5;
+      overflow: hidden;
     }
 
     .xr-window {
       position: absolute;
-      width: 250px;
-      border-radius: 22px;
+      width: 224px;
+      border-radius: 20px;
       background: var(--glass-bg);
       border: 1px solid var(--glass-border);
       box-shadow:
-        0 18px 40px rgba(0, 0, 0, 0.45),
+        0 14px 34px rgba(0, 0, 0, 0.48),
         inset 0 1px 0 var(--glass-highlight);
-      backdrop-filter: blur(18px) saturate(155%);
-      -webkit-backdrop-filter: blur(18px) saturate(155%);
+      backdrop-filter: blur(16px) saturate(155%);
+      -webkit-backdrop-filter: blur(16px) saturate(155%);
       color: var(--text);
       overflow: hidden;
-      transition: box-shadow 0.15s ease, border-color 0.15s ease;
-    }
-
-    #xr-viewport.mode-sbs .xr-window {
-      transform-origin: top left;
-      transform: scale(0.76);
+      will-change: transform;
+      transform-origin: center center;
     }
 
     .xr-window.hidden-win {
@@ -298,77 +356,107 @@
 
     .xr-window.dragging {
       border-color: var(--accent);
-      box-shadow: 0 22px 48px rgba(56, 189, 248, 0.35), inset 0 1px 0 #fff;
+      box-shadow: 0 18px 42px rgba(56, 189, 248, 0.45), inset 0 1px 0 #fff;
+    }
+
+    .xr-anchor-obj {
+      position: absolute;
+      min-width: 126px;
+      padding: 10px 12px;
+      border-radius: 18px;
+      background: rgba(14, 24, 42, 0.72);
+      border: 1.5px solid rgba(56, 189, 248, 0.72);
+      box-shadow: 0 12px 28px rgba(56, 189, 248, 0.28);
+      backdrop-filter: blur(14px);
+      text-align: center;
+      will-change: transform;
+      transform-origin: center center;
+    }
+
+    .xr-anchor-obj .anchor-icon {
+      font-size: 22px;
+      line-height: 1;
+      margin-bottom: 4px;
+    }
+
+    .xr-anchor-obj .anchor-label {
+      font-size: 11px;
+      font-weight: 700;
+      color: #fff;
+    }
+
+    .xr-anchor-obj .anchor-coords {
+      font-size: 9px;
+      color: var(--accent);
+      margin-top: 2px;
+      font-family: ui-monospace, monospace;
     }
 
     .win-bar {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding: 10px 14px 8px;
+      padding: 9px 12px 7px;
       border-bottom: 1px solid rgba(255, 255, 255, 0.1);
       cursor: grab;
     }
 
     .win-title {
-      font-size: 11px;
+      font-size: 10px;
       font-weight: 700;
       letter-spacing: 0.06em;
       text-transform: uppercase;
-      color: rgba(255, 255, 255, 0.85);
-      display: flex;
-      align-items: center;
-      gap: 6px;
+      color: rgba(255, 255, 255, 0.88);
     }
 
     .win-handle {
-      width: 34px;
+      width: 30px;
       height: 4px;
       border-radius: 99px;
-      background: rgba(255, 255, 255, 0.38);
+      background: rgba(255, 255, 255, 0.4);
     }
 
     .win-body {
-      padding: 12px 14px 14px;
+      padding: 10px 12px 12px;
     }
 
     .clock-time {
-      font-size: 36px;
+      font-size: 32px;
       font-weight: 700;
       letter-spacing: -0.03em;
       line-height: 1.05;
     }
 
     .clock-date {
-      font-size: 12px;
+      font-size: 11px;
       color: var(--muted);
-      margin-top: 4px;
+      margin-top: 3px;
       text-transform: capitalize;
     }
 
     .telemetry-row {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
-      gap: 6px;
-      margin-top: 12px;
+      gap: 5px;
+      margin-top: 10px;
     }
 
     .metric-pill {
-      padding: 6px 8px;
-      border-radius: 12px;
+      padding: 5px 6px;
+      border-radius: 10px;
       background: rgba(255, 255, 255, 0.08);
       text-align: center;
     }
 
     .metric-pill span {
       display: block;
-      font-size: 9px;
+      font-size: 8px;
       color: var(--muted);
       text-transform: uppercase;
     }
 
     .metric-pill strong {
-      font-size: 12px;
+      font-size: 11px;
       color: var(--text);
     }
 
@@ -376,50 +464,54 @@
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      gap: 5px;
-      padding: 8px 12px;
+      gap: 4px;
+      padding: 7px 10px;
       border-radius: 12px;
-      border: 1px solid rgba(255, 255, 255, 0.16);
+      border: 1px solid rgba(255, 255, 255, 0.18);
       background: rgba(255, 255, 255, 0.1);
       color: var(--text);
-      font-size: 12px;
+      font-size: 11px;
       font-weight: 600;
       cursor: pointer;
       transition: transform 0.12s ease, background 0.12s ease, border-color 0.12s ease;
     }
 
     .xr-btn.xr-hover {
-      background: rgba(56, 189, 248, 0.34);
+      background: rgba(56, 189, 248, 0.36);
       border-color: var(--accent);
       transform: scale(1.06);
-      box-shadow: 0 0 16px var(--accent-glow);
+      box-shadow: 0 0 14px var(--accent-glow);
     }
 
     .xr-btn.active {
-      background: rgba(56, 189, 248, 0.32);
+      background: rgba(56, 189, 248, 0.34);
       border-color: var(--accent);
     }
 
     .xr-btn.rec-active {
-      background: rgba(239, 68, 68, 0.85);
+      background: rgba(239, 68, 68, 0.88);
       border-color: #fca5a5;
-      box-shadow: 0 0 16px rgba(239, 68, 68, 0.65);
+    }
+
+    .xr-btn.scan-active {
+      background: rgba(52, 211, 153, 0.36);
+      border-color: var(--ok);
     }
 
     .audio-controls {
       display: flex;
       align-items: center;
-      gap: 8px;
-      margin-top: 10px;
+      gap: 6px;
+      margin-top: 8px;
     }
 
     .audio-track {
-      font-size: 14px;
+      font-size: 13px;
       font-weight: 600;
     }
 
     .audio-sub {
-      font-size: 11px;
+      font-size: 10px;
       color: var(--muted);
       margin-top: 2px;
     }
@@ -427,21 +519,21 @@
     .notes-list {
       display: flex;
       flex-direction: column;
-      gap: 6px;
-      margin-bottom: 10px;
-      max-height: 120px;
+      gap: 5px;
+      margin-bottom: 8px;
+      max-height: 104px;
       overflow-y: auto;
     }
 
     .note-item {
       display: flex;
       align-items: center;
-      gap: 8px;
-      padding: 7px 10px;
-      border-radius: 12px;
+      gap: 7px;
+      padding: 6px 8px;
+      border-radius: 10px;
       background: rgba(255, 255, 255, 0.08);
       border: 1px solid rgba(255, 255, 255, 0.1);
-      font-size: 12px;
+      font-size: 11px;
       text-align: left;
     }
 
@@ -451,8 +543,8 @@
     }
 
     .note-dot {
-      width: 12px;
-      height: 12px;
+      width: 10px;
+      height: 10px;
       border-radius: 50%;
       border: 1.5px solid var(--accent);
       flex-shrink: 0;
@@ -465,9 +557,9 @@
 
     .draw-canvas {
       width: 100%;
-      height: 124px;
-      border-radius: 14px;
-      background: rgba(6, 10, 18, 0.55);
+      height: 110px;
+      border-radius: 12px;
+      background: rgba(6, 10, 18, 0.58);
       border: 1px solid rgba(255, 255, 255, 0.14);
       display: block;
     }
@@ -476,66 +568,132 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 6px;
-      margin-top: 8px;
+      gap: 5px;
+      margin-top: 7px;
     }
 
     .color-chip {
-      width: 22px;
-      height: 22px;
+      width: 20px;
+      height: 20px;
       border-radius: 50%;
-      border: 2px solid rgba(255, 255, 255, 0.4);
+      border: 2px solid rgba(255, 255, 255, 0.45);
       padding: 0;
+    }
+
+    .hud-top {
+      position: absolute;
+      top: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 14;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 5px;
+      pointer-events: none;
+    }
+
+    #xr-viewport.mode-sbs .hud-top {
+      top: 16px;
+      transform: translateX(-50%) scale(0.76);
+      transform-origin: top center;
+    }
+
+    .hud-pill {
+      padding: 4px 12px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+      background: rgba(10, 14, 22, 0.78);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      color: var(--text);
+      white-space: nowrap;
+    }
+
+    .radar-bar {
+      position: relative;
+      width: 150px;
+      height: 14px;
+      border-radius: 999px;
+      background: rgba(8, 12, 22, 0.72);
+      border: 1px solid rgba(56, 189, 248, 0.38);
+      overflow: hidden;
+    }
+
+    .radar-center {
+      position: absolute;
+      left: 50%;
+      top: 0;
+      bottom: 0;
+      width: 2px;
+      background: rgba(255, 255, 255, 0.65);
+    }
+
+    .radar-dot {
+      position: absolute;
+      top: 3px;
+      width: 6px;
+      height: 6px;
+      margin-left: -3px;
+      border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 6px var(--accent);
+    }
+
+    .radar-dot.pin {
+      background: var(--ok);
+      box-shadow: 0 0 6px var(--ok);
     }
 
     .xr-dock {
       position: absolute;
       left: 50%;
-      bottom: 12px;
+      bottom: 14px;
       transform: translateX(-50%);
-      z-index: 8;
+      z-index: 14;
       display: flex;
       align-items: center;
-      gap: 5px;
-      padding: 7px 9px;
-      border-radius: 22px;
+      gap: 4px;
+      padding: 6px 8px;
+      border-radius: 20px;
       background: var(--glass-bg-strong);
       border: 1px solid var(--glass-border);
-      backdrop-filter: blur(22px);
-      -webkit-backdrop-filter: blur(22px);
-      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
-      max-width: 96%;
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.58);
+      max-width: 92%;
       flex-wrap: wrap;
       justify-content: center;
     }
 
     #xr-viewport.mode-sbs .xr-dock {
-      bottom: 8px;
-      transform: translateX(-50%) scale(0.72);
+      bottom: 18px;
+      max-width: 86%;
+      transform: translateX(-50%) scale(0.68);
       transform-origin: bottom center;
     }
 
     .dock-btn {
-      padding: 6px 10px;
+      padding: 5px 9px;
       border-radius: 999px;
-      font-size: 11px;
+      font-size: 10.5px;
       white-space: nowrap;
     }
 
     .xr-cursor {
       position: absolute;
-      width: 24px;
-      height: 24px;
-      margin-left: -12px;
-      margin-top: -12px;
+      width: 22px;
+      height: 22px;
+      margin-left: -11px;
+      margin-top: -11px;
       border-radius: 50%;
-      border: 2.5px solid rgba(255, 255, 255, 0.92);
-      background: rgba(56, 189, 248, 0.2);
-      box-shadow: 0 0 16px rgba(56, 189, 248, 0.7);
+      border: 2.5px solid rgba(255, 255, 255, 0.94);
+      background: rgba(56, 189, 248, 0.22);
+      box-shadow: 0 0 14px rgba(56, 189, 248, 0.72);
       pointer-events: none;
       z-index: 20;
       opacity: 0;
-      transition: width 0.1s ease, height 0.1s ease, margin 0.1s ease, background 0.1s ease, opacity 0.18s ease;
+      transition: width 0.1s ease, height 0.1s ease, margin 0.1s ease, background 0.1s ease, opacity 0.16s ease;
     }
 
     .xr-cursor.visible {
@@ -543,48 +701,26 @@
     }
 
     .xr-cursor.pinching {
-      width: 14px;
-      height: 14px;
-      margin-left: -7px;
-      margin-top: -7px;
+      width: 13px;
+      height: 13px;
+      margin-left: -6.5px;
+      margin-top: -6.5px;
       background: #38bdf8;
       border-color: #ffffff;
-      box-shadow: 0 0 22px #38bdf8;
-    }
-
-    .hud-pill {
-      position: absolute;
-      top: 10px;
-      left: 50%;
-      transform: translateX(-50%);
-      z-index: 9;
-      padding: 5px 12px;
-      border-radius: 999px;
-      font-size: 11px;
-      font-weight: 600;
-      background: rgba(12, 16, 24, 0.75);
-      border: 1px solid rgba(255, 255, 255, 0.16);
-      color: var(--text);
-      pointer-events: none;
-      white-space: nowrap;
-    }
-
-    #xr-viewport.mode-sbs .hud-pill {
-      transform: translateX(-50%) scale(0.76);
     }
 
     .debug-box {
       position: absolute;
-      top: 40px;
-      left: 10px;
+      top: 56px;
+      left: 14px;
       z-index: 15;
-      padding: 8px 10px;
-      border-radius: 12px;
-      background: rgba(4, 8, 16, 0.82);
+      padding: 7px 9px;
+      border-radius: 10px;
+      background: rgba(4, 8, 16, 0.84);
       border: 1px solid rgba(56, 189, 248, 0.4);
       font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-      font-size: 10px;
-      line-height: 1.45;
+      font-size: 9.5px;
+      line-height: 1.4;
       color: #bae6fd;
       pointer-events: none;
       white-space: pre;
@@ -639,10 +775,10 @@
 
   <div id="setup-screen">
     <div class="setup-card">
-      <div class="badge">● VisionXR Phone · v2.0 Calibrado</div>
-      <h1>Control Espacial con tus Manos</h1>
+      <div class="badge">● VisionXR Phone · v3.0 Óptica VR + Anclas 360°</div>
+      <h1>Control Espacial en tu Cuarto</h1>
       <p class="lead">
-        Passthrough calibrado 1:1 con tus dedos, modo pantalla completa real, giroscopio 3DoF y grabador diagnóstico integrado para pulir cualquier error.
+        Óptica centrada estilo <strong>YouTube VR</strong> (máscara de lentes + zoom + IPD guardados), esqueleto 1:1 y <strong>anclaje 360°</strong> para dejar ventanas y objetos fijos en lugares reales de tu entorno.
       </p>
 
       <div class="field">
@@ -657,8 +793,8 @@
         <label>Modo de visualización</label>
         <div class="mode-grid">
           <button type="button" class="mode-btn active" data-mode="sbs">
-            <strong>Visor VR (Estéreo SBS)</strong>
-            <span>Pantalla dividida para lentes</span>
+            <strong>Visor VR (YouTube Optics)</strong>
+            <span>Lentes centrados con viñeta</span>
           </button>
           <button type="button" class="mode-btn" data-mode="mono">
             <strong>Pantalla Completa</strong>
@@ -668,7 +804,7 @@
       </div>
 
       <label class="toggle-row">
-        <span>Mostrar telemetría Debug en vivo (FPS, Pinch, Resolución)</span>
+        <span>Mostrar telemetría Debug en vivo</span>
         <input type="checkbox" id="chk-debug" />
       </label>
 
@@ -678,24 +814,40 @@
   </div>
 
   <div id="xr-viewport" class="mode-sbs">
-    <div class="eye" id="eye-left">
-      <video class="cam-video" id="video-left" autoplay playsinline muted></video>
-      <canvas class="hand-canvas" id="hand-canvas-left"></canvas>
-      <div class="hud-pill" id="hud-pill-left">Buscando mano…</div>
-      <div class="debug-box" id="debug-box-left"></div>
-      <div class="spatial-stage" id="stage-left"></div>
-      <div class="xr-cursor" id="cursor-left"></div>
-      <div class="xr-dock" id="dock-left"></div>
+    <div id="center-divider"></div>
+
+    <div class="eye-slot" id="slot-left">
+      <div class="eye" id="eye-left">
+        <video class="cam-video" id="video-left" autoplay playsinline muted></video>
+        <canvas class="hand-canvas" id="hand-canvas-left"></canvas>
+        <div class="scan-grid" id="scan-grid-left"></div>
+        <div class="spatial-stage" id="stage-left"></div>
+        <div class="lens-vignette"></div>
+        <div class="hud-top">
+          <div class="hud-pill" id="hud-pill-left">Buscando mano…</div>
+          <div class="radar-bar" id="radar-left"></div>
+        </div>
+        <div class="debug-box" id="debug-box-left"></div>
+        <div class="xr-cursor" id="cursor-left"></div>
+        <div class="xr-dock" id="dock-left"></div>
+      </div>
     </div>
 
-    <div class="eye" id="eye-right">
-      <video class="cam-video" id="video-right" autoplay playsinline muted></video>
-      <canvas class="hand-canvas" id="hand-canvas-right"></canvas>
-      <div class="hud-pill" id="hud-pill-right">Buscando mano…</div>
-      <div class="debug-box" id="debug-box-right"></div>
-      <div class="spatial-stage" id="stage-right"></div>
-      <div class="xr-cursor" id="cursor-right"></div>
-      <div class="xr-dock" id="dock-right"></div>
+    <div class="eye-slot" id="slot-right">
+      <div class="eye" id="eye-right">
+        <video class="cam-video" id="video-right" autoplay playsinline muted></video>
+        <canvas class="hand-canvas" id="hand-canvas-right"></canvas>
+        <div class="scan-grid" id="scan-grid-right"></div>
+        <div class="spatial-stage" id="stage-right"></div>
+        <div class="lens-vignette"></div>
+        <div class="hud-top">
+          <div class="hud-pill" id="hud-pill-right">Buscando mano…</div>
+          <div class="radar-bar" id="radar-right"></div>
+        </div>
+        <div class="debug-box" id="debug-box-right"></div>
+        <div class="xr-cursor" id="cursor-right"></div>
+        <div class="xr-dock" id="dock-right"></div>
+      </div>
     </div>
   </div>
 
@@ -703,7 +855,7 @@
 
   <div id="rec-toast">
     <h3>Grabación diagnóstica lista</h3>
-    <p id="rec-summary">Se descargó el video con el esqueleto, telemetría y cajas de UI. También puedes descargar o copiar el log JSON para analizarlo.</p>
+    <p id="rec-summary"></p>
     <div class="toast-actions">
       <button type="button" class="xr-btn active" id="btn-dl-video">⬇ Video</button>
       <button type="button" class="xr-btn" id="btn-dl-json">⬇ Log JSON</button>
@@ -715,6 +867,26 @@
   <script type="module">
     import { FilesetResolver, HandLandmarker } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs";
 
+    function loadSavedOptics() {
+      try {
+        const raw = localStorage.getItem("visionxr_optics_v3");
+        if (raw) return JSON.parse(raw);
+      } catch (_) {}
+      return { lensScale: 0.84, lensShiftX: 8, uiDepthPx: 8 };
+    }
+
+    function saveOptics() {
+      try {
+        localStorage.setItem("visionxr_optics_v3", JSON.stringify({
+          lensScale: state.optics.lensScale,
+          lensShiftX: state.optics.lensShiftX,
+          uiDepthPx: state.optics.uiDepthPx
+        }));
+      } catch (_) {}
+    }
+
+    const savedOptics = loadSavedOptics();
+
     const state = {
       running: false,
       mode: "sbs",
@@ -724,7 +896,17 @@
       showDebug: false,
       isRecording: false,
       recStartTime: 0,
-      ipdOffset: 10,
+      optics: {
+        lensScale: savedOptics.lensScale,
+        lensShiftX: savedOptics.lensShiftX,
+        uiDepthPx: savedOptics.uiDepthPx
+      },
+      scan: {
+        active: false,
+        sectors: new Set(),
+        progress: 0,
+        completed: false
+      },
       fps: 0,
       batteryText: "--%",
       handDetected: false,
@@ -734,20 +916,38 @@
       smoothPxY: 0,
       hasSmoothInit: false,
       lastLandmarks: null,
-      gyro: { yaw: 0, pitch: 0, originYaw: null, originPitch: null, active: false, dYaw: 0, dPitch: 0 },
-      windows: {
-        clock: { visible: true, x: 24, y: 54 },
-        audio: { visible: true, x: 24, y: 245 },
-        notes: { visible: true, x: 295, y: 54 },
-        draw:  { visible: false, x: 295, y: 245 }
+      gyro: {
+        yaw: 0,
+        pitch: 0,
+        originYaw: null,
+        originPitch: null,
+        active: false,
+        relYaw: 0,
+        relPitch: 0
       },
+      windows: {
+        clock: { visible: true,  worldYaw: -18, worldPitch: 4 },
+        notes: { visible: true,  worldYaw:  18, worldPitch: 4 },
+        audio: { visible: false, worldYaw: -22, worldPitch: -14 },
+        draw:  { visible: false, worldYaw:  22, worldPitch: -14 }
+      },
+      anchors: [],
+      anchorPresets: [
+        { icon: "📌", label: "Ancla Escritorio" },
+        { icon: "🖥️", label: "Monitor Virtual" },
+        { icon: "🎵", label: "Zona Música" },
+        { icon: "🧊", label: "Objeto 3D" }
+      ],
+      anchorPresetIdx: 0,
       draggingWin: null,
-      dragOffsetX: 0,
-      dragOffsetY: 0,
+      dragStartYaw: 0,
+      dragStartPitch: 0,
+      dragStartPxX: 0,
+      dragStartPxY: 0,
       notes: [
-        { id: 1, text: "Probar gesto pinch en el visor", done: false },
-        { id: 2, text: "Verificar alineación del esqueleto", done: false },
-        { id: 3, text: "Grabar sesión de prueba", done: false }
+        { id: 1, text: "Ajustar Zoom/IPD al visor", done: false },
+        { id: 2, text: "Escanear cuarto y anclar objeto", done: false },
+        { id: 3, text: "Girar cabeza y volver al ancla", done: false }
       ],
       audio: {
         playing: false,
@@ -783,11 +983,7 @@
     });
 
     function logEvent(type, detail = "") {
-      state.diag.events.push({
-        t: new Date().toISOString().slice(11, 23),
-        type,
-        detail
-      });
+      state.diag.events.push({ t: new Date().toISOString().slice(11, 23), type, detail });
       if (state.diag.events.length > 80) state.diag.events.shift();
     }
 
@@ -799,10 +995,13 @@
     const viewport = document.getElementById("xr-viewport");
 
     const eyeLeft = document.getElementById("eye-left");
+    const eyeRight = document.getElementById("eye-right");
     const videoLeft = document.getElementById("video-left");
     const videoRight = document.getElementById("video-right");
     const handCanvasLeft = document.getElementById("hand-canvas-left");
     const handCanvasRight = document.getElementById("hand-canvas-right");
+    const scanGridLeft = document.getElementById("scan-grid-left");
+    const scanGridRight = document.getElementById("scan-grid-right");
     const stageLeft = document.getElementById("stage-left");
     const stageRight = document.getElementById("stage-right");
     const dockLeft = document.getElementById("dock-left");
@@ -811,6 +1010,8 @@
     const cursorRight = document.getElementById("cursor-right");
     const hudPillLeft = document.getElementById("hud-pill-left");
     const hudPillRight = document.getElementById("hud-pill-right");
+    const radarLeft = document.getElementById("radar-left");
+    const radarRight = document.getElementById("radar-right");
     const debugBoxLeft = document.getElementById("debug-box-left");
     const debugBoxRight = document.getElementById("debug-box-right");
 
@@ -868,6 +1069,18 @@
     }
     populateCameras();
 
+    function applyLensOptics() {
+      if (state.mode === "sbs") {
+        const s = state.optics.lensScale;
+        const shift = state.optics.lensShiftX;
+        eyeLeft.style.transform = `translate3d(${shift}px, 0, 0) scale(${s})`;
+        eyeRight.style.transform = `translate3d(${-shift}px, 0, 0) scale(${s})`;
+      } else {
+        eyeLeft.style.transform = "none";
+        eyeRight.style.transform = "none";
+      }
+    }
+
     function getCoverMetrics(vw, vh, cw, ch) {
       if (!vw || !vh || !cw || !ch) {
         return { renderW: cw || 1, renderH: ch || 1, offsetX: 0, offsetY: 0 };
@@ -915,8 +1128,69 @@
         }
       } catch (err) {
         logEvent("fullscreen_err", err.message || String(err));
-        setHudText("Pantalla completa no soportada aquí");
       }
+    }
+
+    function toggleRoomScan() {
+      state.scan.active = !state.scan.active;
+      if (state.scan.active) {
+        state.scan.sectors.clear();
+        state.scan.progress = 0;
+        state.scan.completed = false;
+        if (state.gyro.active) {
+          state.gyro.originYaw = state.gyro.yaw;
+          state.gyro.originPitch = state.gyro.pitch;
+        }
+        setHudText("Escaneando… gira despacio alrededor");
+        logEvent("scan", "started");
+      } else {
+        setHudText("Escaneo pausado");
+      }
+      scanGridLeft.classList.toggle("active", state.scan.active);
+      scanGridRight.classList.toggle("active", state.scan.active);
+      renderStages();
+    }
+
+    function updateRoomScan() {
+      if (!state.scan.active || !state.gyro.active) return;
+      const normYaw = ((state.gyro.relYaw % 360) + 360) % 360;
+      const sector = Math.floor(normYaw / 30);
+      if (!state.scan.sectors.has(sector)) {
+        state.scan.sectors.add(sector);
+        state.scan.progress = Math.min(100, Math.round((state.scan.sectors.size / 6) * 100));
+        if (state.scan.progress >= 100) {
+          state.scan.active = false;
+          state.scan.completed = true;
+          scanGridLeft.classList.remove("active");
+          scanGridRight.classList.remove("active");
+          if (navigator.vibrate) navigator.vibrate([30, 50, 30]);
+          setHudText("✓ Espacio mapeado 360° · Ya puedes anclar objetos");
+          logEvent("scan", "completed");
+          renderStages();
+        }
+      }
+    }
+
+    function dropSpatialAnchorHere() {
+      const preset = state.anchorPresets[state.anchorPresetIdx % state.anchorPresets.length];
+      state.anchorPresetIdx++;
+      const yaw = Math.round(state.gyro.relYaw);
+      const pitch = Math.round(state.gyro.relPitch);
+      state.anchors.push({
+        id: Date.now(),
+        icon: preset.icon,
+        label: `${preset.label} #${state.anchors.length + 1}`,
+        worldYaw: yaw,
+        worldPitch: pitch
+      });
+      setHudText(`Anclado en ${yaw}° / ${pitch}°`);
+      logEvent("anchor_add", `yaw=${yaw},pitch=${pitch}`);
+      renderStages();
+    }
+
+    function removeAnchor(id) {
+      state.anchors = state.anchors.filter((a) => String(a.id) !== String(id));
+      renderStages();
     }
 
     function startDiagnosticRecording() {
@@ -932,18 +1206,10 @@
       state.diag.maxPinch = 0;
       state.recStartTime = performance.now();
 
-      const mimeCandidates = [
-        "video/webm;codecs=vp9",
-        "video/webm;codecs=vp8",
-        "video/webm",
-        "video/mp4"
-      ];
+      const mimeCandidates = ["video/webm;codecs=vp9", "video/webm;codecs=vp8", "video/webm", "video/mp4"];
       let chosenMime = "";
       for (const m of mimeCandidates) {
-        if (MediaRecorder.isTypeSupported(m)) {
-          chosenMime = m;
-          break;
-        }
+        if (MediaRecorder.isTypeSupported(m)) { chosenMime = m; break; }
       }
       lastVideoExt = chosenMime.includes("mp4") ? "mp4" : "webm";
 
@@ -967,7 +1233,7 @@
           : state.fps;
 
         const report = {
-          app: "VisionXR Phone v2.0",
+          app: "VisionXR Phone v3.0",
           timestamp: new Date().toISOString(),
           durationSec: Number(durationSec),
           userAgent: navigator.userAgent,
@@ -975,9 +1241,10 @@
           eye: { w: eyeLeft.clientWidth, h: eyeLeft.clientHeight },
           video: { w: videoLeft.videoWidth, h: videoLeft.videoHeight },
           mode: state.mode,
+          optics: state.optics,
           mirror: state.mirror,
-          ipdOffset: state.ipdOffset,
           avgFps,
+          anchorsCount: state.anchors.length,
           pinchStats: {
             minDist: Number(state.diag.minPinch.toFixed(4)),
             maxDist: Number(state.diag.maxPinch.toFixed(4)),
@@ -990,9 +1257,9 @@
         };
         lastDiagJson = JSON.stringify(report, null, 2);
 
-        recSummary.textContent = `Duración: ${durationSec}s · FPS prom: ${avgFps} · Video ${videoLeft.videoWidth}x${videoLeft.videoHeight} · Errores: ${state.diag.errors.length}. Compárteme el video o el Log JSON para analizarlo.`;
+        recSummary.textContent = `Duración: ${durationSec}s · FPS: ${avgFps} · Zoom: ${Math.round(state.optics.lensScale * 100)}% · Anclas: ${state.anchors.length} · Errores: ${state.diag.errors.length}.`;
         recToast.classList.add("visible");
-        downloadBlob(lastVideoBlobUrl, `visionxr-debug-${Date.now()}.${lastVideoExt}`);
+        downloadBlob(lastVideoBlobUrl, `visionxr-v3-debug-${Date.now()}.${lastVideoExt}`);
       };
 
       mediaRecorder.start(250);
@@ -1019,20 +1286,20 @@
     }
 
     document.getElementById("btn-dl-video").addEventListener("click", () => {
-      if (lastVideoBlobUrl) downloadBlob(lastVideoBlobUrl, `visionxr-debug-${Date.now()}.${lastVideoExt}`);
+      if (lastVideoBlobUrl) downloadBlob(lastVideoBlobUrl, `visionxr-v3-debug-${Date.now()}.${lastVideoExt}`);
     });
     document.getElementById("btn-dl-json").addEventListener("click", () => {
       if (!lastDiagJson) return;
       const b = new Blob([lastDiagJson], { type: "application/json" });
       const u = URL.createObjectURL(b);
-      downloadBlob(u, `visionxr-diag-${Date.now()}.json`);
+      downloadBlob(u, `visionxr-v3-diag-${Date.now()}.json`);
       setTimeout(() => URL.revokeObjectURL(u), 3000);
     });
     document.getElementById("btn-copy-json").addEventListener("click", async () => {
       if (!lastDiagJson) return;
       try {
         await navigator.clipboard.writeText(lastDiagJson);
-        recSummary.textContent = "Log JSON copiado al portapapeles. Ya puedes pegármelo directo en el chat.";
+        recSummary.textContent = "Log JSON copiado al portapapeles.";
       } catch (_) {}
     });
     document.getElementById("btn-close-toast").addEventListener("click", () => {
@@ -1053,57 +1320,38 @@
 
       const m = getCoverMetrics(vw, vh, W, H);
       recCtx.save();
-      if (state.mirror) {
-        recCtx.translate(W, 0);
-        recCtx.scale(-1, 1);
-      }
+      if (state.mirror) { recCtx.translate(W, 0); recCtx.scale(-1, 1); }
       recCtx.drawImage(videoLeft, m.offsetX, m.offsetY, m.renderW, m.renderH);
       recCtx.restore();
 
       const scaleX = W / cw;
       const scaleY = H / ch;
       const eyeRect = eyeLeft.getBoundingClientRect();
-      eyeLeft.querySelectorAll(".xr-window:not(.hidden-win)").forEach((winEl) => {
-        const r = winEl.getBoundingClientRect();
+      eyeLeft.querySelectorAll(".xr-window:not(.hidden-win), .xr-anchor-obj").forEach((el) => {
+        const r = el.getBoundingClientRect();
         const rx = (r.left - eyeRect.left) * scaleX;
         const ry = (r.top - eyeRect.top) * scaleY;
         const rw = r.width * scaleX;
         const rh = r.height * scaleY;
         recCtx.fillStyle = "rgba(15, 23, 42, 0.45)";
-        recCtx.strokeStyle = "rgba(56, 189, 248, 0.85)";
+        recCtx.strokeStyle = el.classList.contains("xr-anchor-obj") ? "#34d399" : "#38bdf8";
         recCtx.lineWidth = 2;
         recCtx.fillRect(rx, ry, rw, rh);
         recCtx.strokeRect(rx, ry, rw, rh);
-        recCtx.fillStyle = "#f8fafc";
-        recCtx.font = "bold 14px sans-serif";
-        recCtx.fillText(winEl.dataset.win.toUpperCase(), rx + 8, ry + 18);
       });
 
       if (state.lastLandmarks) {
         drawSkeletonOnContext(recCtx, state.lastLandmarks, vw, vh, W, H, state.mirror);
       }
 
-      if (state.handDetected) {
-        const cx = state.smoothPxX * scaleX;
-        const cy = state.smoothPxY * scaleY;
-        recCtx.beginPath();
-        recCtx.arc(cx, cy, state.isPinching ? 9 : 14, 0, Math.PI * 2);
-        recCtx.fillStyle = state.isPinching ? "rgba(56,189,248,0.85)" : "rgba(56,189,248,0.25)";
-        recCtx.fill();
-        recCtx.strokeStyle = "#ffffff";
-        recCtx.lineWidth = 2.5;
-        recCtx.stroke();
-      }
-
       const elapsed = ((performance.now() - state.recStartTime) / 1000).toFixed(1);
       const lines = [
-        `● REC ${elapsed}s | FPS: ${state.fps} | Mode: ${state.mode.toUpperCase()} | Mirror: ${state.mirror}`,
-        `Video: ${vw}x${vh} | Eye: ${cw}x${ch} | IPD: ${state.ipdOffset}px`,
-        `Hand: ${state.handDetected ? "YES" : "NO"} | PinchDist: ${state.pinchDist.toFixed(3)} | Pinch: ${state.isPinching ? "ACTIVE" : "idle"}`,
-        `Gyro: dYaw=${state.gyro.dYaw.toFixed(1)} dPitch=${state.gyro.dPitch.toFixed(1)} | Errs: ${state.diag.errors.length}`
+        `● REC ${elapsed}s | FPS:${state.fps} | Zoom:${Math.round(state.optics.lensScale * 100)}% Shift:${state.optics.lensShiftX}px`,
+        `Vid:${vw}x${vh} | Eye:${cw}x${ch} | Hand:${state.handDetected ? "OK" : "NO"} Pinch:${state.pinchDist.toFixed(3)}`,
+        `360 Gyro: Yaw=${state.gyro.relYaw.toFixed(1)}° Pitch=${state.gyro.relPitch.toFixed(1)}° | Anchors:${state.anchors.length}`
       ];
-      recCtx.fillStyle = "rgba(2, 6, 14, 0.78)";
-      recCtx.fillRect(10, 10, 560, 76);
+      recCtx.fillStyle = "rgba(2, 6, 14, 0.8)";
+      recCtx.fillRect(10, 10, 560, 62);
       recCtx.fillStyle = "#38bdf8";
       recCtx.font = "13px monospace";
       lines.forEach((line, idx) => recCtx.fillText(line, 18, 28 + idx * 17));
@@ -1154,7 +1402,7 @@
       if (!SpeechRec) {
         state.notes.unshift({
           id: Date.now(),
-          text: `Nota rápida (${new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })})`,
+          text: `Nota (${new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })})`,
           done: false
         });
         renderStages();
@@ -1164,7 +1412,6 @@
       const rec = new SpeechRec();
       rec.lang = "es-MX";
       rec.interimResults = false;
-      rec.maxAlternatives = 1;
       rec.onresult = (e) => {
         const transcript = e.results[0][0].transcript;
         if (transcript) {
@@ -1194,9 +1441,18 @@
         </button>
       `).join("");
 
+      const anchorsHtml = state.anchors.map((a) => `
+        <div class="xr-anchor-obj" data-anchor-id="${a.id}" data-world-yaw="${a.worldYaw}" data-world-pitch="${a.worldPitch}">
+          <div class="anchor-icon">${a.icon}</div>
+          <div class="anchor-label">${escapeHtml(a.label)}</div>
+          <div class="anchor-coords">${a.worldYaw}° · ${a.worldPitch}°</div>
+          <button type="button" class="xr-btn" style="margin-top:6px;padding:3px 8px;font-size:10px;" data-action="del-anchor" data-id="${a.id}">Quitar</button>
+        </div>
+      `).join("");
+
       return `
         <div class="xr-window ${w.clock.visible ? "" : "hidden-win"} ${state.draggingWin === "clock" ? "dragging" : ""}"
-             data-win="clock" style="left:${w.clock.x}px; top:${w.clock.y}px;">
+             data-win="clock" data-world-yaw="${w.clock.worldYaw}" data-world-pitch="${w.clock.worldPitch}">
           <div class="win-bar" data-drag="clock">
             <span class="win-title">● Sistema</span>
             <span class="win-handle"></span>
@@ -1206,14 +1462,14 @@
             <div class="clock-date" data-clock-date>${dateStr}</div>
             <div class="telemetry-row">
               <div class="metric-pill"><span>FPS</span><strong data-fps>${state.fps}</strong></div>
-              <div class="metric-pill"><span>Bat</span><strong data-bat>${state.batteryText}</strong></div>
-              <div class="metric-pill"><span>IPD</span><strong>${state.ipdOffset}px</strong></div>
+              <div class="metric-pill"><span>Zoom</span><strong>${Math.round(state.optics.lensScale * 100)}%</strong></div>
+              <div class="metric-pill"><span>Anclas</span><strong>${state.anchors.length}</strong></div>
             </div>
           </div>
         </div>
 
         <div class="xr-window ${w.audio.visible ? "" : "hidden-win"} ${state.draggingWin === "audio" ? "dragging" : ""}"
-             data-win="audio" style="left:${w.audio.x}px; top:${w.audio.y}px;">
+             data-win="audio" data-world-yaw="${w.audio.worldYaw}" data-world-pitch="${w.audio.worldPitch}">
           <div class="win-bar" data-drag="audio">
             <span class="win-title">♫ Ambiente</span>
             <span class="win-handle"></span>
@@ -1231,7 +1487,7 @@
         </div>
 
         <div class="xr-window ${w.notes.visible ? "" : "hidden-win"} ${state.draggingWin === "notes" ? "dragging" : ""}"
-             data-win="notes" style="left:${w.notes.x}px; top:${w.notes.y}px;">
+             data-win="notes" data-world-yaw="${w.notes.worldYaw}" data-world-pitch="${w.notes.worldPitch}">
           <div class="win-bar" data-drag="notes">
             <span class="win-title">✦ Notas</span>
             <span class="win-handle"></span>
@@ -1243,15 +1499,15 @@
         </div>
 
         <div class="xr-window ${w.draw.visible ? "" : "hidden-win"} ${state.draggingWin === "draw" ? "dragging" : ""}"
-             data-win="draw" style="left:${w.draw.x}px; top:${w.draw.y}px;">
+             data-win="draw" data-world-yaw="${w.draw.worldYaw}" data-world-pitch="${w.draw.worldPitch}">
           <div class="win-bar" data-drag="draw">
             <span class="win-title">✎ Air-Draw</span>
             <span class="win-handle"></span>
           </div>
           <div class="win-body">
-            <canvas class="draw-canvas" id="draw-canvas-${eyeSuffix}" width="220" height="124" data-draw-pad="1"></canvas>
+            <canvas class="draw-canvas" id="draw-canvas-${eyeSuffix}" width="200" height="110" data-draw-pad="1"></canvas>
             <div class="draw-toolbar">
-              <div style="display:flex;gap:6px;">
+              <div style="display:flex;gap:5px;">
                 <button type="button" class="xr-btn color-chip" style="background:#38bdf8" data-action="draw-color" data-val="#38bdf8"></button>
                 <button type="button" class="xr-btn color-chip" style="background:#f472b6" data-action="draw-color" data-val="#f472b6"></button>
                 <button type="button" class="xr-btn color-chip" style="background:#facc15" data-action="draw-color" data-val="#facc15"></button>
@@ -1261,35 +1517,37 @@
             </div>
           </div>
         </div>
+
+        ${anchorsHtml}
       `;
     }
 
     function buildDockHTML() {
       return `
-        <button type="button" class="xr-btn dock-btn ${state.isFullscreen ? "active" : ""}" data-action="toggle-fs">
-          ${state.isFullscreen ? "⛶ Salir Full" : "⛶ Pantalla Completa"}
+        <button type="button" class="xr-btn dock-btn ${state.isFullscreen ? "active" : ""}" data-action="toggle-fs">⛶ Full</button>
+        <button type="button" class="xr-btn dock-btn ${state.mode === "sbs" ? "active" : ""}" data-action="toggle-mode">${state.mode === "sbs" ? "VR" : "Mono"}</button>
+        <button type="button" class="xr-btn dock-btn ${state.scan.active ? "scan-active" : ""}" data-action="toggle-scan">
+          ${state.scan.active ? `📡 ${state.scan.progress}%` : (state.scan.completed ? "✓ 360°" : "📡 Escanear")}
         </button>
-        <button type="button" class="xr-btn dock-btn ${state.mode === "sbs" ? "active" : ""}" data-action="toggle-mode">
-          ${state.mode === "sbs" ? "VR Estéreo" : "Mono"}
-        </button>
-        <button type="button" class="xr-btn dock-btn" data-action="recenter">◎ Recentrar</button>
+        <button type="button" class="xr-btn dock-btn" data-action="drop-anchor">📌 +Anclar</button>
+        <button type="button" class="xr-btn dock-btn" data-action="recenter">◎ Centro</button>
+        <button type="button" class="xr-btn dock-btn" data-action="zoom-down">Lente-</button>
+        <button type="button" class="xr-btn dock-btn" data-action="zoom-up">Lente+</button>
+        <button type="button" class="xr-btn dock-btn" data-action="shift-in">IPD-</button>
+        <button type="button" class="xr-btn dock-btn" data-action="shift-out">IPD+</button>
         <button type="button" class="xr-btn dock-btn ${state.windows.clock.visible ? "active" : ""}" data-action="toggle-win" data-val="clock">Reloj</button>
         <button type="button" class="xr-btn dock-btn ${state.windows.audio.visible ? "active" : ""}" data-action="toggle-win" data-val="audio">Audio</button>
         <button type="button" class="xr-btn dock-btn ${state.windows.notes.visible ? "active" : ""}" data-action="toggle-win" data-val="notes">Notas</button>
         <button type="button" class="xr-btn dock-btn ${state.windows.draw.visible ? "active" : ""}" data-action="toggle-win" data-val="draw">Pizarra</button>
-        <button type="button" class="xr-btn dock-btn ${state.showSkeleton ? "active" : ""}" data-action="toggle-skel">Mano</button>
         <button type="button" class="xr-btn dock-btn ${state.showDebug ? "active" : ""}" data-action="toggle-debug">Debug</button>
-        <button type="button" class="xr-btn dock-btn ${state.isRecording ? "rec-active" : ""}" data-action="toggle-rec">
-          ${state.isRecording ? "⏹ Detener Rec" : "● Grabar"}
-        </button>
-        <button type="button" class="xr-btn dock-btn" data-action="ipd-down">IPD-</button>
-        <button type="button" class="xr-btn dock-btn" data-action="ipd-up">IPD+</button>
+        <button type="button" class="xr-btn dock-btn ${state.isRecording ? "rec-active" : ""}" data-action="toggle-rec">${state.isRecording ? "⏹ Rec" : "● Rec"}</button>
         <button type="button" class="xr-btn dock-btn" data-action="exit">✕</button>
       `;
     }
 
     function renderStages() {
       viewport.className = state.mode === "sbs" ? "mode-sbs" : "mode-mono";
+      applyLensOptics();
       debugBoxLeft.classList.toggle("visible", state.showDebug);
       debugBoxRight.classList.toggle("visible", state.showDebug);
       stageLeft.innerHTML = buildStageHTML("left");
@@ -1298,6 +1556,7 @@
       dockLeft.innerHTML = dockHtml;
       dockRight.innerHTML = dockHtml;
       redrawAirCanvas();
+      projectWorldElements();
     }
 
     function redrawAirCanvas() {
@@ -1322,16 +1581,6 @@
       });
     }
 
-    function updateWindowPositionsOnly() {
-      Object.entries(state.windows).forEach(([key, cfg]) => {
-        document.querySelectorAll(`.xr-window[data-win="${key}"]`).forEach((el) => {
-          el.style.left = `${cfg.x}px`;
-          el.style.top = `${cfg.y}px`;
-          el.classList.toggle("dragging", state.draggingWin === key);
-        });
-      });
-    }
-
     function setHudText(text) {
       hudPillLeft.textContent = text;
       hudPillRight.textContent = text;
@@ -1349,20 +1598,52 @@
           state.hasSmoothInit = false;
           renderStages();
           break;
+        case "toggle-scan":
+          toggleRoomScan();
+          break;
+        case "drop-anchor":
+          dropSpatialAnchorHere();
+          break;
+        case "del-anchor":
+          removeAnchor(id);
+          break;
         case "recenter":
           state.gyro.originYaw = state.gyro.yaw;
           state.gyro.originPitch = state.gyro.pitch;
-          setHudText("Vista recentrada ◎");
+          setHudText("Centro recalibrado ◎");
+          break;
+        case "zoom-down":
+          state.optics.lensScale = Math.max(0.62, Number((state.optics.lensScale - 0.04).toFixed(2)));
+          saveOptics();
+          applyLensOptics();
+          renderStages();
+          break;
+        case "zoom-up":
+          state.optics.lensScale = Math.min(1.0, Number((state.optics.lensScale + 0.04).toFixed(2)));
+          saveOptics();
+          applyLensOptics();
+          renderStages();
+          break;
+        case "shift-in":
+          state.optics.lensShiftX = Math.max(-36, state.optics.lensShiftX - 4);
+          saveOptics();
+          applyLensOptics();
+          break;
+        case "shift-out":
+          state.optics.lensShiftX = Math.min(36, state.optics.lensShiftX + 4);
+          saveOptics();
+          applyLensOptics();
           break;
         case "toggle-win":
           if (state.windows[val]) {
-            state.windows[val].visible = !state.windows[val].visible;
+            const turningOn = !state.windows[val].visible;
+            state.windows[val].visible = turningOn;
+            if (turningOn) {
+              state.windows[val].worldYaw = Math.round(state.gyro.relYaw);
+              state.windows[val].worldPitch = Math.round(state.gyro.relPitch);
+            }
             renderStages();
           }
-          break;
-        case "toggle-skel":
-          state.showSkeleton = !state.showSkeleton;
-          renderStages();
           break;
         case "toggle-debug":
           state.showDebug = !state.showDebug;
@@ -1371,14 +1652,6 @@
         case "toggle-rec":
           if (state.isRecording) stopDiagnosticRecording();
           else startDiagnosticRecording();
-          break;
-        case "ipd-down":
-          state.ipdOffset = Math.max(0, state.ipdOffset - 3);
-          renderStages();
-          break;
-        case "ipd-up":
-          state.ipdOffset = Math.min(28, state.ipdOffset + 3);
-          renderStages();
           break;
         case "audio-toggle":
           if (state.audio.playing) stopAmbientAudio();
@@ -1412,9 +1685,7 @@
 
     viewport.addEventListener("click", (e) => {
       const btn = e.target.closest("[data-action]");
-      if (btn) {
-        triggerAction(btn.dataset.action, btn.dataset.val, btn.dataset.id);
-      }
+      if (btn) triggerAction(btn.dataset.action, btn.dataset.val, btn.dataset.id);
     });
 
     function setupGyroscope() {
@@ -1443,6 +1714,8 @@
           state.gyro.originYaw = yaw;
           state.gyro.originPitch = pitch;
         }
+        state.gyro.relYaw = shortestAngleDelta(yaw, state.gyro.originYaw);
+        state.gyro.relPitch = pitch - state.gyro.originPitch;
       };
 
       if (typeof DeviceOrientationEvent !== "undefined" && typeof DeviceOrientationEvent.requestPermission === "function") {
@@ -1461,20 +1734,60 @@
       return d;
     }
 
-    function applySpatialTransforms() {
-      let dx = 0;
-      let dy = 0;
-      if (state.gyro.active && state.gyro.originYaw !== null) {
-        const dYaw = shortestAngleDelta(state.gyro.yaw, state.gyro.originYaw);
-        const dPitch = state.gyro.pitch - state.gyro.originPitch;
-        state.gyro.dYaw = dYaw;
-        state.gyro.dPitch = dPitch;
-        dx = Math.max(-260, Math.min(260, -dYaw * 5.0));
-        dy = Math.max(-180, Math.min(180, dPitch * 4.2));
-      }
-      const ipd = state.mode === "sbs" ? state.ipdOffset : 0;
-      stageLeft.style.transform = `translate3d(${dx + ipd}px, ${dy}px, 0)`;
-      stageRight.style.transform = `translate3d(${dx - ipd}px, ${dy}px, 0)`;
+    const FOV_PX_PER_DEG = 6.2;
+
+    function projectWorldElements() {
+      const eyes = state.mode === "sbs"
+        ? [{ stage: stageLeft, eye: eyeLeft, stereoSign: 1 }, { stage: stageRight, eye: eyeRight, stereoSign: -1 }]
+        : [{ stage: stageLeft, eye: eyeLeft, stereoSign: 0 }];
+
+      const uiScale = state.mode === "sbs" ? 0.72 : 1.0;
+
+      eyes.forEach(({ stage, eye, stereoSign }) => {
+        const cw = eye.clientWidth || 360;
+        const ch = eye.clientHeight || 360;
+        const cx = cw / 2;
+        const cy = ch / 2;
+        const depthOffset = stereoSign * state.optics.uiDepthPx;
+
+        stage.querySelectorAll("[data-world-yaw]").forEach((el) => {
+          const wYaw = Number(el.dataset.worldYaw || 0);
+          const wPitch = Number(el.dataset.worldPitch || 0);
+
+          const dYaw = shortestAngleDelta(wYaw, state.gyro.relYaw);
+          const dPitch = wPitch - state.gyro.relPitch;
+
+          if (Math.abs(dYaw) > 78 || Math.abs(dPitch) > 65) {
+            el.style.opacity = "0";
+            el.style.pointerEvents = "none";
+            return;
+          }
+
+          el.style.opacity = "1";
+          el.style.pointerEvents = "auto";
+          const screenX = cx + dYaw * FOV_PX_PER_DEG + depthOffset;
+          const screenY = cy - dPitch * FOV_PX_PER_DEG;
+          el.style.left = "0px";
+          el.style.top = "0px";
+          el.style.transform = `translate3d(${screenX}px, ${screenY}px, 0) translate(-50%, -50%) scale(${uiScale})`;
+        });
+      });
+
+      const dots = [];
+      Object.entries(state.windows).forEach(([, cfg]) => {
+        if (!cfg.visible) return;
+        const d = shortestAngleDelta(cfg.worldYaw, state.gyro.relYaw);
+        const pct = 50 + (d / 180) * 48;
+        dots.push(`<span class="radar-dot" style="left:${pct.toFixed(1)}%"></span>`);
+      });
+      state.anchors.forEach((a) => {
+        const d = shortestAngleDelta(a.worldYaw, state.gyro.relYaw);
+        const pct = 50 + (d / 180) * 48;
+        dots.push(`<span class="radar-dot pin" style="left:${pct.toFixed(1)}%"></span>`);
+      });
+      const radarHtml = `<span class="radar-center"></span>${dots.join("")}`;
+      radarLeft.innerHTML = radarHtml;
+      radarRight.innerHTML = radarHtml;
     }
 
     let wasPinching = false;
@@ -1493,8 +1806,10 @@
 
     function processPointerInteraction() {
       const eyeRect = eyeLeft.getBoundingClientRect();
-      const px = eyeRect.left + state.smoothPxX;
-      const py = eyeRect.top + state.smoothPxY;
+      const scaleRatioX = eyeRect.width / (eyeLeft.clientWidth || 1);
+      const scaleRatioY = eyeRect.height / (eyeLeft.clientHeight || 1);
+      const px = eyeRect.left + state.smoothPxX * scaleRatioX;
+      const py = eyeRect.top + state.smoothPxY * scaleRatioY;
 
       [cursorLeft, cursorRight].forEach((c) => {
         c.style.left = `${state.smoothPxX}px`;
@@ -1513,13 +1828,20 @@
 
       if (state.draggingWin) {
         if (state.isPinching) {
-          const stageRect = stageLeft.getBoundingClientRect();
-          state.windows[state.draggingWin].x = Math.round(px - stageRect.left - state.dragOffsetX);
-          state.windows[state.draggingWin].y = Math.round(py - stageRect.top - state.dragOffsetY);
-          updateWindowPositionsOnly();
+          const deltaX = state.smoothPxX - state.dragStartPxX;
+          const deltaY = state.smoothPxY - state.dragStartPxY;
+          const newYaw = state.dragStartYaw + deltaX / FOV_PX_PER_DEG;
+          const newPitch = Math.max(-55, Math.min(55, state.dragStartPitch - deltaY / FOV_PX_PER_DEG));
+          state.windows[state.draggingWin].worldYaw = Number(newYaw.toFixed(1));
+          state.windows[state.draggingWin].worldPitch = Number(newPitch.toFixed(1));
+          document.querySelectorAll(`.xr-window[data-win="${state.draggingWin}"]`).forEach((el) => {
+            el.dataset.worldYaw = state.windows[state.draggingWin].worldYaw;
+            el.dataset.worldPitch = state.windows[state.draggingWin].worldPitch;
+            el.classList.add("dragging");
+          });
         } else {
+          document.querySelectorAll(".xr-window.dragging").forEach((el) => el.classList.remove("dragging"));
           state.draggingWin = null;
-          updateWindowPositionsOnly();
         }
         wasPinching = state.isPinching;
         return;
@@ -1553,11 +1875,11 @@
       if (dragBar) {
         if (state.isPinching && !wasPinching) {
           const winKey = dragBar.dataset.drag;
-          const stageRect = stageLeft.getBoundingClientRect();
           state.draggingWin = winKey;
-          state.dragOffsetX = px - stageRect.left - state.windows[winKey].x;
-          state.dragOffsetY = py - stageRect.top - state.windows[winKey].y;
-          updateWindowPositionsOnly();
+          state.dragStartYaw = state.windows[winKey].worldYaw;
+          state.dragStartPitch = state.windows[winKey].worldPitch;
+          state.dragStartPxX = state.smoothPxX;
+          state.dragStartPxY = state.smoothPxY;
         }
         wasPinching = state.isPinching;
         return;
@@ -1588,7 +1910,7 @@
     function drawSkeletonOnContext(ctx, landmarks, vw, vh, cw, ch, mirror) {
       const pts = landmarks.map((lm) => mapLandmarkToEyePx(lm, vw, vh, cw, ch, mirror));
 
-      ctx.strokeStyle = state.isPinching ? "rgba(56, 189, 248, 0.92)" : "rgba(255, 255, 255, 0.58)";
+      ctx.strokeStyle = state.isPinching ? "rgba(56, 189, 248, 0.92)" : "rgba(255, 255, 255, 0.62)";
       ctx.lineWidth = 2.2;
       ctx.lineCap = "round";
       HAND_LINKS.forEach(([a, b]) => {
@@ -1598,7 +1920,7 @@
         ctx.stroke();
       });
 
-      ctx.strokeStyle = state.isPinching ? "#34d399" : "rgba(56, 189, 248, 0.7)";
+      ctx.strokeStyle = state.isPinching ? "#34d399" : "rgba(56, 189, 248, 0.72)";
       ctx.lineWidth = state.isPinching ? 3 : 1.5;
       ctx.setLineDash([4, 4]);
       ctx.beginPath();
@@ -1609,7 +1931,7 @@
 
       pts.forEach((p, idx) => {
         const isPinchTip = idx === 4 || idx === 8;
-        ctx.fillStyle = isPinchTip ? (state.isPinching ? "#34d399" : "#38bdf8") : "rgba(255, 255, 255, 0.85)";
+        ctx.fillStyle = isPinchTip ? (state.isPinching ? "#34d399" : "#38bdf8") : "rgba(255, 255, 255, 0.88)";
         ctx.beginPath();
         ctx.arc(p.x, p.y, isPinchTip ? 5.5 : 3, 0, Math.PI * 2);
         ctx.fill();
@@ -1645,10 +1967,10 @@
       const cw = eyeLeft.clientWidth || 0;
       const ch = eyeLeft.clientHeight || 0;
       const txt =
-        `FPS: ${state.fps} | REC: ${state.isRecording ? "ON" : "OFF"}\n` +
-        `Vid: ${vw}x${vh} | Eye: ${cw}x${ch}\n` +
-        `Hand: ${state.handDetected ? "OK" : "--"} | Pinch: ${state.pinchDist.toFixed(3)} (${state.isPinching ? "CLICK" : "open"})\n` +
-        `Gyro: Y=${state.gyro.dYaw.toFixed(1)} P=${state.gyro.dPitch.toFixed(1)} | Errs:${state.diag.errors.length}`;
+        `FPS:${state.fps} | Zoom:${Math.round(state.optics.lensScale * 100)}% IPD:${state.optics.lensShiftX}px\n` +
+        `Vid:${vw}x${vh} | Eye:${cw}x${ch}\n` +
+        `Hand:${state.handDetected ? "OK" : "--"} Pinch:${state.pinchDist.toFixed(3)}\n` +
+        `360° Yaw:${state.gyro.relYaw.toFixed(0)}° Pitch:${state.gyro.relPitch.toFixed(0)}° | Anclas:${state.anchors.length}`;
       debugBoxLeft.textContent = txt;
       debugBoxRight.textContent = txt;
     }
@@ -1668,7 +1990,8 @@
         document.querySelectorAll("[data-clock-time]").forEach((el) => (el.textContent = t));
       }
 
-      applySpatialTransforms();
+      updateRoomScan();
+      projectWorldElements();
 
       if (handLandmarker && videoLeft.readyState >= 2 && videoLeft.currentTime !== lastVideoTime) {
         lastVideoTime = videoLeft.currentTime;
@@ -1708,18 +2031,22 @@
           if (!state.isPinching && dist < PINCH_START) state.isPinching = true;
           else if (state.isPinching && dist > PINCH_END) state.isPinching = false;
 
-          setHudText(
-            state.isRecording
-              ? (state.isPinching ? "● REC · Pinch activo" : "● REC · Mano OK")
-              : (state.isPinching ? "● Pinch activo" : "✋ Mano detectada")
-          );
+          if (!state.scan.active) {
+            setHudText(
+              state.isRecording
+                ? (state.isPinching ? "● REC · Pinch" : "● REC · Mano OK")
+                : (state.isPinching ? "● Pinch activo" : `✋ ${Math.round(state.gyro.relYaw)}°`)
+            );
+          }
           drawHandOverlay(lm);
         } else {
           state.lastLandmarks = null;
           state.handDetected = false;
           state.isPinching = false;
           state.hasSmoothInit = false;
-          setHudText(state.isRecording ? "● REC · Buscando mano…" : "Muestra tu mano frente a la cámara");
+          if (!state.scan.active) {
+            setHudText(state.isRecording ? "● REC · Buscando mano…" : `Vista ${Math.round(state.gyro.relYaw)}°`);
+          }
           drawHandOverlay(null);
         }
         processPointerInteraction();
@@ -1789,17 +2116,6 @@
         setupStatus.textContent = "Cargando modelo IA de manos (MediaPipe)…";
         await initHandLandmarker();
 
-        if (navigator.getBattery) {
-          navigator.getBattery().then((b) => {
-            const updateBat = () => {
-              state.batteryText = `${Math.round(b.level * 100)}%`;
-              document.querySelectorAll("[data-bat]").forEach((el) => (el.textContent = state.batteryText));
-            };
-            updateBat();
-            b.addEventListener("levelchange", updateBat);
-          }).catch(() => {});
-        }
-
         setupGyroscope();
         renderStages();
 
@@ -1817,7 +2133,7 @@
         state.hasSmoothInit = false;
         setupStatus.textContent = "";
         btnStart.disabled = false;
-        logEvent("session", `started mode=${state.mode} mirror=${state.mirror}`);
+        logEvent("session", `v3 started mode=${state.mode}`);
         requestAnimationFrame(xrLoop);
       } catch (err) {
         console.error(err);
