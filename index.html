@@ -10,12 +10,13 @@
   <style>
     :root {
       --glass-bg: rgba(24, 28, 38, 0.58);
-      --glass-bg-strong: rgba(18, 22, 32, 0.78);
+      --glass-bg-strong: rgba(18, 22, 32, 0.80);
       --glass-border: rgba(255, 255, 255, 0.22);
       --glass-highlight: rgba(255, 255, 255, 0.38);
       --accent: #38bdf8;
       --accent-glow: rgba(56, 189, 248, 0.45);
       --ok: #34d399;
+      --danger: #ef4444;
       --text: #f8fafc;
       --muted: rgba(248, 250, 252, 0.68);
       --font: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
@@ -61,9 +62,9 @@
     .setup-card {
       width: 100%;
       max-width: 480px;
-      padding: 28px 24px;
+      padding: 26px 22px;
       border-radius: 28px;
-      background: rgba(20, 24, 34, 0.82);
+      background: rgba(20, 24, 34, 0.84);
       border: 1px solid rgba(255, 255, 255, 0.16);
       box-shadow: 0 24px 64px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.15);
       backdrop-filter: blur(24px);
@@ -82,25 +83,25 @@
       border: 1px solid rgba(56, 189, 248, 0.3);
       padding: 5px 10px;
       border-radius: 999px;
-      margin-bottom: 14px;
+      margin-bottom: 12px;
     }
 
     .setup-card h1 {
-      font-size: 26px;
+      font-size: 24px;
       font-weight: 700;
       letter-spacing: -0.02em;
-      margin-bottom: 8px;
+      margin-bottom: 6px;
     }
 
     .setup-card p.lead {
-      font-size: 14px;
+      font-size: 13px;
       line-height: 1.5;
       color: var(--muted);
-      margin-bottom: 20px;
+      margin-bottom: 18px;
     }
 
     .field {
-      margin-bottom: 16px;
+      margin-bottom: 14px;
     }
 
     .field label {
@@ -113,10 +114,10 @@
 
     .field select {
       width: 100%;
-      padding: 12px 14px;
+      padding: 11px 14px;
       border-radius: 14px;
       border: 1px solid rgba(255, 255, 255, 0.16);
-      background: rgba(10, 13, 20, 0.9);
+      background: rgba(10, 13, 20, 0.92);
       color: var(--text);
       font-size: 14px;
       outline: none;
@@ -129,7 +130,7 @@
     }
 
     .mode-btn {
-      padding: 12px 10px;
+      padding: 11px 10px;
       border-radius: 16px;
       border: 1px solid rgba(255, 255, 255, 0.14);
       background: rgba(255, 255, 255, 0.04);
@@ -157,24 +158,27 @@
       color: var(--muted);
     }
 
-    .tips {
-      margin: 16px 0 20px;
-      padding: 12px 14px;
-      border-radius: 16px;
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 14px;
+      border-radius: 14px;
       background: rgba(255, 255, 255, 0.04);
-      border: 1px solid rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      margin-bottom: 14px;
       font-size: 12px;
-      line-height: 1.5;
-      color: var(--muted);
     }
 
-    .tips strong {
-      color: var(--text);
+    .toggle-row input {
+      width: 18px;
+      height: 18px;
+      accent-color: var(--accent);
     }
 
     #btn-start {
       width: 100%;
-      padding: 15px;
+      padding: 14px;
       border: none;
       border-radius: 16px;
       background: linear-gradient(135deg, #38bdf8, #6366f1);
@@ -196,7 +200,7 @@
     }
 
     #setup-status {
-      margin-top: 12px;
+      margin-top: 10px;
       font-size: 12px;
       text-align: center;
       color: var(--accent);
@@ -396,6 +400,12 @@
       border-color: var(--accent);
     }
 
+    .xr-btn.rec-active {
+      background: rgba(239, 68, 68, 0.85);
+      border-color: #fca5a5;
+      box-shadow: 0 0 16px rgba(239, 68, 68, 0.65);
+    }
+
     .audio-controls {
       display: flex;
       align-items: center;
@@ -481,14 +491,14 @@
     .xr-dock {
       position: absolute;
       left: 50%;
-      bottom: 14px;
+      bottom: 12px;
       transform: translateX(-50%);
       z-index: 8;
       display: flex;
       align-items: center;
-      gap: 6px;
-      padding: 8px 10px;
-      border-radius: 999px;
+      gap: 5px;
+      padding: 7px 9px;
+      border-radius: 22px;
       background: var(--glass-bg-strong);
       border: 1px solid var(--glass-border);
       backdrop-filter: blur(22px);
@@ -500,13 +510,13 @@
     }
 
     #xr-viewport.mode-sbs .xr-dock {
-      bottom: 10px;
-      transform: translateX(-50%) scale(0.76);
+      bottom: 8px;
+      transform: translateX(-50%) scale(0.72);
       transform-origin: bottom center;
     }
 
     .dock-btn {
-      padding: 7px 11px;
+      padding: 6px 10px;
       border-radius: 999px;
       font-size: 11px;
       white-space: nowrap;
@@ -552,7 +562,7 @@
       border-radius: 999px;
       font-size: 11px;
       font-weight: 600;
-      background: rgba(12, 16, 24, 0.72);
+      background: rgba(12, 16, 24, 0.75);
       border: 1px solid rgba(255, 255, 255, 0.16);
       color: var(--text);
       pointer-events: none;
@@ -560,7 +570,68 @@
     }
 
     #xr-viewport.mode-sbs .hud-pill {
-      transform: translateX(-50%) scale(0.78);
+      transform: translateX(-50%) scale(0.76);
+    }
+
+    .debug-box {
+      position: absolute;
+      top: 40px;
+      left: 10px;
+      z-index: 15;
+      padding: 8px 10px;
+      border-radius: 12px;
+      background: rgba(4, 8, 16, 0.82);
+      border: 1px solid rgba(56, 189, 248, 0.4);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 10px;
+      line-height: 1.45;
+      color: #bae6fd;
+      pointer-events: none;
+      white-space: pre;
+      display: none;
+    }
+
+    .debug-box.visible {
+      display: block;
+    }
+
+    #rec-toast {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      z-index: 10000;
+      width: min(92vw, 380px);
+      padding: 20px;
+      border-radius: 22px;
+      background: rgba(14, 18, 28, 0.96);
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.8);
+      display: none;
+      text-align: center;
+    }
+
+    #rec-toast.visible {
+      display: block;
+    }
+
+    #rec-toast h3 {
+      font-size: 16px;
+      margin-bottom: 6px;
+    }
+
+    #rec-toast p {
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 14px;
+      line-height: 1.45;
+    }
+
+    .toast-actions {
+      display: flex;
+      gap: 8px;
+      justify-content: center;
+      flex-wrap: wrap;
     }
   </style>
 </head>
@@ -568,10 +639,10 @@
 
   <div id="setup-screen">
     <div class="setup-card">
-      <div class="badge">● VisionXR Phone · Spatial Web</div>
+      <div class="badge">● VisionXR Phone · v2.0 Calibrado</div>
       <h1>Control Espacial con tus Manos</h1>
       <p class="lead">
-        Convierte tu celular y visor genérico en un HUD espacial con <strong>passthrough</strong>, giroscopio 3DoF y gestos <strong>pinch</strong> (pulgar + índice) con IA local.
+        Passthrough calibrado 1:1 con tus dedos, modo pantalla completa real, giroscopio 3DoF y grabador diagnóstico integrado para pulir cualquier error.
       </p>
 
       <div class="field">
@@ -591,14 +662,15 @@
           </button>
           <button type="button" class="mode-btn" data-mode="mono">
             <strong>Pantalla Completa</strong>
-            <span>Probar gestos sin visor</span>
+            <span>1 sola vista · ideal sin visor</span>
           </button>
         </div>
       </div>
 
-      <div class="tips">
-        <strong>Cómo usarlo:</strong> apunta con tu mano frente a la cámara. Junta <strong>pulgar e índice (pinch)</strong> para hacer clic, arrastrar cualquier ventana desde su barra superior o dibujar en el aire.
-      </div>
+      <label class="toggle-row">
+        <span>Mostrar telemetría Debug en vivo (FPS, Pinch, Resolución)</span>
+        <input type="checkbox" id="chk-debug" />
+      </label>
 
       <button id="btn-start" type="button">Iniciar Experiencia Espacial</button>
       <div id="setup-status"></div>
@@ -610,6 +682,7 @@
       <video class="cam-video" id="video-left" autoplay playsinline muted></video>
       <canvas class="hand-canvas" id="hand-canvas-left"></canvas>
       <div class="hud-pill" id="hud-pill-left">Buscando mano…</div>
+      <div class="debug-box" id="debug-box-left"></div>
       <div class="spatial-stage" id="stage-left"></div>
       <div class="xr-cursor" id="cursor-left"></div>
       <div class="xr-dock" id="dock-left"></div>
@@ -619,9 +692,23 @@
       <video class="cam-video" id="video-right" autoplay playsinline muted></video>
       <canvas class="hand-canvas" id="hand-canvas-right"></canvas>
       <div class="hud-pill" id="hud-pill-right">Buscando mano…</div>
+      <div class="debug-box" id="debug-box-right"></div>
       <div class="spatial-stage" id="stage-right"></div>
       <div class="xr-cursor" id="cursor-right"></div>
       <div class="xr-dock" id="dock-right"></div>
+    </div>
+  </div>
+
+  <canvas id="rec-canvas" width="960" height="540" style="display:none;"></canvas>
+
+  <div id="rec-toast">
+    <h3>Grabación diagnóstica lista</h3>
+    <p id="rec-summary">Se descargó el video con el esqueleto, telemetría y cajas de UI. También puedes descargar o copiar el log JSON para analizarlo.</p>
+    <div class="toast-actions">
+      <button type="button" class="xr-btn active" id="btn-dl-video">⬇ Video</button>
+      <button type="button" class="xr-btn" id="btn-dl-json">⬇ Log JSON</button>
+      <button type="button" class="xr-btn" id="btn-copy-json">📋 Copiar Log</button>
+      <button type="button" class="xr-btn" id="btn-close-toast">Cerrar</button>
     </div>
   </div>
 
@@ -631,16 +718,23 @@
     const state = {
       running: false,
       mode: "sbs",
+      isFullscreen: false,
       mirror: false,
       showSkeleton: true,
+      showDebug: false,
+      isRecording: false,
+      recStartTime: 0,
       ipdOffset: 10,
       fps: 0,
       batteryText: "--%",
       handDetected: false,
       isPinching: false,
-      smoothX: 0.5,
-      smoothY: 0.5,
-      gyro: { yaw: 0, pitch: 0, originYaw: null, originPitch: null, active: false },
+      pinchDist: 1,
+      smoothPxX: 0,
+      smoothPxY: 0,
+      hasSmoothInit: false,
+      lastLandmarks: null,
+      gyro: { yaw: 0, pitch: 0, originYaw: null, originPitch: null, active: false, dYaw: 0, dPitch: 0 },
       windows: {
         clock: { visible: true, x: 24, y: 54 },
         audio: { visible: true, x: 24, y: 245 },
@@ -652,8 +746,8 @@
       dragOffsetY: 0,
       notes: [
         { id: 1, text: "Probar gesto pinch en el visor", done: false },
-        { id: 2, text: "Ajustar IPD para vista 3D cómoda", done: false },
-        { id: 3, text: "Arrastrar ventanas en el aire", done: false }
+        { id: 2, text: "Verificar alineación del esqueleto", done: false },
+        { id: 3, text: "Grabar sesión de prueba", done: false }
       ],
       audio: {
         playing: false,
@@ -669,15 +763,42 @@
         color: "#38bdf8",
         strokes: [],
         currentStroke: null
+      },
+      diag: {
+        events: [],
+        errors: [],
+        minPinch: 1,
+        maxPinch: 0,
+        fpsSamples: []
       }
     };
 
+    window.addEventListener("error", (e) => {
+      state.diag.errors.push({ t: Date.now(), msg: e.message, line: e.lineno });
+      if (state.diag.errors.length > 30) state.diag.errors.shift();
+    });
+    window.addEventListener("unhandledrejection", (e) => {
+      state.diag.errors.push({ t: Date.now(), msg: String(e.reason) });
+      if (state.diag.errors.length > 30) state.diag.errors.shift();
+    });
+
+    function logEvent(type, detail = "") {
+      state.diag.events.push({
+        t: new Date().toISOString().slice(11, 23),
+        type,
+        detail
+      });
+      if (state.diag.events.length > 80) state.diag.events.shift();
+    }
+
     const setupScreen = document.getElementById("setup-screen");
     const cameraSelect = document.getElementById("camera-select");
+    const chkDebug = document.getElementById("chk-debug");
     const btnStart = document.getElementById("btn-start");
     const setupStatus = document.getElementById("setup-status");
     const viewport = document.getElementById("xr-viewport");
 
+    const eyeLeft = document.getElementById("eye-left");
     const videoLeft = document.getElementById("video-left");
     const videoRight = document.getElementById("video-right");
     const handCanvasLeft = document.getElementById("hand-canvas-left");
@@ -690,6 +811,13 @@
     const cursorRight = document.getElementById("cursor-right");
     const hudPillLeft = document.getElementById("hud-pill-left");
     const hudPillRight = document.getElementById("hud-pill-right");
+    const debugBoxLeft = document.getElementById("debug-box-left");
+    const debugBoxRight = document.getElementById("debug-box-right");
+
+    const recCanvas = document.getElementById("rec-canvas");
+    const recCtx = recCanvas.getContext("2d");
+    const recToast = document.getElementById("rec-toast");
+    const recSummary = document.getElementById("rec-summary");
 
     let handLandmarker = null;
     let mediaStream = null;
@@ -697,12 +825,23 @@
     let frameCount = 0;
     let lastFpsTime = performance.now();
 
+    let mediaRecorder = null;
+    let recordedChunks = [];
+    let lastVideoBlobUrl = null;
+    let lastVideoExt = "webm";
+    let lastDiagJson = "";
+
     document.querySelectorAll(".mode-btn").forEach((btn) => {
       btn.addEventListener("click", () => {
         document.querySelectorAll(".mode-btn").forEach((b) => b.classList.remove("active"));
         btn.classList.add("active");
         state.mode = btn.dataset.mode;
       });
+    });
+
+    document.addEventListener("fullscreenchange", () => {
+      state.isFullscreen = !!document.fullscreenElement;
+      if (state.running) renderStages();
     });
 
     async function populateCameras() {
@@ -728,6 +867,247 @@
       } catch (_) {}
     }
     populateCameras();
+
+    function getCoverMetrics(vw, vh, cw, ch) {
+      if (!vw || !vh || !cw || !ch) {
+        return { renderW: cw || 1, renderH: ch || 1, offsetX: 0, offsetY: 0 };
+      }
+      const videoAspect = vw / vh;
+      const containerAspect = cw / ch;
+      let renderW, renderH, offsetX, offsetY;
+      if (containerAspect > videoAspect) {
+        renderW = cw;
+        renderH = cw / videoAspect;
+        offsetX = 0;
+        offsetY = (ch - renderH) / 2;
+      } else {
+        renderH = ch;
+        renderW = ch * videoAspect;
+        offsetX = (cw - renderW) / 2;
+        offsetY = 0;
+      }
+      return { renderW, renderH, offsetX, offsetY };
+    }
+
+    function mapLandmarkToEyePx(lm, vw, vh, cw, ch, mirror) {
+      const m = getCoverMetrics(vw, vh, cw, ch);
+      const nx = mirror ? (1 - lm.x) : lm.x;
+      return {
+        x: m.offsetX + nx * m.renderW,
+        y: m.offsetY + lm.y * m.renderH
+      };
+    }
+
+    async function toggleFullscreen() {
+      try {
+        if (!document.fullscreenElement) {
+          const el = document.documentElement;
+          if (el.requestFullscreen) await el.requestFullscreen();
+          else if (el.webkitRequestFullscreen) el.webkitRequestFullscreen();
+          if (screen.orientation && screen.orientation.lock) {
+            screen.orientation.lock("landscape").catch(() => {});
+          }
+          logEvent("fullscreen", "enter");
+        } else {
+          if (document.exitFullscreen) await document.exitFullscreen();
+          else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
+          logEvent("fullscreen", "exit");
+        }
+      } catch (err) {
+        logEvent("fullscreen_err", err.message || String(err));
+        setHudText("Pantalla completa no soportada aquí");
+      }
+    }
+
+    function startDiagnosticRecording() {
+      if (state.isRecording) return;
+      if (typeof MediaRecorder === "undefined" || !recCanvas.captureStream) {
+        setHudText("Grabador no soportado en este navegador");
+        return;
+      }
+      recordedChunks = [];
+      state.diag.events = [];
+      state.diag.fpsSamples = [];
+      state.diag.minPinch = 1;
+      state.diag.maxPinch = 0;
+      state.recStartTime = performance.now();
+
+      const mimeCandidates = [
+        "video/webm;codecs=vp9",
+        "video/webm;codecs=vp8",
+        "video/webm",
+        "video/mp4"
+      ];
+      let chosenMime = "";
+      for (const m of mimeCandidates) {
+        if (MediaRecorder.isTypeSupported(m)) {
+          chosenMime = m;
+          break;
+        }
+      }
+      lastVideoExt = chosenMime.includes("mp4") ? "mp4" : "webm";
+
+      const stream = recCanvas.captureStream(24);
+      mediaRecorder = chosenMime
+        ? new MediaRecorder(stream, { mimeType: chosenMime, videoBitsPerSecond: 1800000 })
+        : new MediaRecorder(stream);
+
+      mediaRecorder.ondataavailable = (e) => {
+        if (e.data && e.data.size > 0) recordedChunks.push(e.data);
+      };
+
+      mediaRecorder.onstop = () => {
+        const blob = new Blob(recordedChunks, { type: chosenMime || "video/webm" });
+        if (lastVideoBlobUrl) URL.revokeObjectURL(lastVideoBlobUrl);
+        lastVideoBlobUrl = URL.createObjectURL(blob);
+
+        const durationSec = ((performance.now() - state.recStartTime) / 1000).toFixed(1);
+        const avgFps = state.diag.fpsSamples.length
+          ? Math.round(state.diag.fpsSamples.reduce((a, b) => a + b, 0) / state.diag.fpsSamples.length)
+          : state.fps;
+
+        const report = {
+          app: "VisionXR Phone v2.0",
+          timestamp: new Date().toISOString(),
+          durationSec: Number(durationSec),
+          userAgent: navigator.userAgent,
+          screen: { w: window.innerWidth, h: window.innerHeight, dpr: window.devicePixelRatio },
+          eye: { w: eyeLeft.clientWidth, h: eyeLeft.clientHeight },
+          video: { w: videoLeft.videoWidth, h: videoLeft.videoHeight },
+          mode: state.mode,
+          mirror: state.mirror,
+          ipdOffset: state.ipdOffset,
+          avgFps,
+          pinchStats: {
+            minDist: Number(state.diag.minPinch.toFixed(4)),
+            maxDist: Number(state.diag.maxPinch.toFixed(4)),
+            startThreshold: PINCH_START,
+            endThreshold: PINCH_END
+          },
+          gyroActive: state.gyro.active,
+          errors: state.diag.errors,
+          events: state.diag.events
+        };
+        lastDiagJson = JSON.stringify(report, null, 2);
+
+        recSummary.textContent = `Duración: ${durationSec}s · FPS prom: ${avgFps} · Video ${videoLeft.videoWidth}x${videoLeft.videoHeight} · Errores: ${state.diag.errors.length}. Compárteme el video o el Log JSON para analizarlo.`;
+        recToast.classList.add("visible");
+        downloadBlob(lastVideoBlobUrl, `visionxr-debug-${Date.now()}.${lastVideoExt}`);
+      };
+
+      mediaRecorder.start(250);
+      state.isRecording = true;
+      logEvent("rec", "started");
+      renderStages();
+    }
+
+    function stopDiagnosticRecording() {
+      if (!state.isRecording || !mediaRecorder) return;
+      state.isRecording = false;
+      logEvent("rec", "stopped");
+      try { mediaRecorder.stop(); } catch (_) {}
+      renderStages();
+    }
+
+    function downloadBlob(url, filename) {
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+    }
+
+    document.getElementById("btn-dl-video").addEventListener("click", () => {
+      if (lastVideoBlobUrl) downloadBlob(lastVideoBlobUrl, `visionxr-debug-${Date.now()}.${lastVideoExt}`);
+    });
+    document.getElementById("btn-dl-json").addEventListener("click", () => {
+      if (!lastDiagJson) return;
+      const b = new Blob([lastDiagJson], { type: "application/json" });
+      const u = URL.createObjectURL(b);
+      downloadBlob(u, `visionxr-diag-${Date.now()}.json`);
+      setTimeout(() => URL.revokeObjectURL(u), 3000);
+    });
+    document.getElementById("btn-copy-json").addEventListener("click", async () => {
+      if (!lastDiagJson) return;
+      try {
+        await navigator.clipboard.writeText(lastDiagJson);
+        recSummary.textContent = "Log JSON copiado al portapapeles. Ya puedes pegármelo directo en el chat.";
+      } catch (_) {}
+    });
+    document.getElementById("btn-close-toast").addEventListener("click", () => {
+      recToast.classList.remove("visible");
+    });
+
+    function drawDiagnosticCompositeFrame() {
+      if (!state.isRecording || videoLeft.readyState < 2) return;
+      const W = recCanvas.width;
+      const H = recCanvas.height;
+      const vw = videoLeft.videoWidth || 1280;
+      const vh = videoLeft.videoHeight || 720;
+      const cw = eyeLeft.clientWidth || W;
+      const ch = eyeLeft.clientHeight || H;
+
+      recCtx.fillStyle = "#000";
+      recCtx.fillRect(0, 0, W, H);
+
+      const m = getCoverMetrics(vw, vh, W, H);
+      recCtx.save();
+      if (state.mirror) {
+        recCtx.translate(W, 0);
+        recCtx.scale(-1, 1);
+      }
+      recCtx.drawImage(videoLeft, m.offsetX, m.offsetY, m.renderW, m.renderH);
+      recCtx.restore();
+
+      const scaleX = W / cw;
+      const scaleY = H / ch;
+      const eyeRect = eyeLeft.getBoundingClientRect();
+      eyeLeft.querySelectorAll(".xr-window:not(.hidden-win)").forEach((winEl) => {
+        const r = winEl.getBoundingClientRect();
+        const rx = (r.left - eyeRect.left) * scaleX;
+        const ry = (r.top - eyeRect.top) * scaleY;
+        const rw = r.width * scaleX;
+        const rh = r.height * scaleY;
+        recCtx.fillStyle = "rgba(15, 23, 42, 0.45)";
+        recCtx.strokeStyle = "rgba(56, 189, 248, 0.85)";
+        recCtx.lineWidth = 2;
+        recCtx.fillRect(rx, ry, rw, rh);
+        recCtx.strokeRect(rx, ry, rw, rh);
+        recCtx.fillStyle = "#f8fafc";
+        recCtx.font = "bold 14px sans-serif";
+        recCtx.fillText(winEl.dataset.win.toUpperCase(), rx + 8, ry + 18);
+      });
+
+      if (state.lastLandmarks) {
+        drawSkeletonOnContext(recCtx, state.lastLandmarks, vw, vh, W, H, state.mirror);
+      }
+
+      if (state.handDetected) {
+        const cx = state.smoothPxX * scaleX;
+        const cy = state.smoothPxY * scaleY;
+        recCtx.beginPath();
+        recCtx.arc(cx, cy, state.isPinching ? 9 : 14, 0, Math.PI * 2);
+        recCtx.fillStyle = state.isPinching ? "rgba(56,189,248,0.85)" : "rgba(56,189,248,0.25)";
+        recCtx.fill();
+        recCtx.strokeStyle = "#ffffff";
+        recCtx.lineWidth = 2.5;
+        recCtx.stroke();
+      }
+
+      const elapsed = ((performance.now() - state.recStartTime) / 1000).toFixed(1);
+      const lines = [
+        `● REC ${elapsed}s | FPS: ${state.fps} | Mode: ${state.mode.toUpperCase()} | Mirror: ${state.mirror}`,
+        `Video: ${vw}x${vh} | Eye: ${cw}x${ch} | IPD: ${state.ipdOffset}px`,
+        `Hand: ${state.handDetected ? "YES" : "NO"} | PinchDist: ${state.pinchDist.toFixed(3)} | Pinch: ${state.isPinching ? "ACTIVE" : "idle"}`,
+        `Gyro: dYaw=${state.gyro.dYaw.toFixed(1)} dPitch=${state.gyro.dPitch.toFixed(1)} | Errs: ${state.diag.errors.length}`
+      ];
+      recCtx.fillStyle = "rgba(2, 6, 14, 0.78)";
+      recCtx.fillRect(10, 10, 560, 76);
+      recCtx.fillStyle = "#38bdf8";
+      recCtx.font = "13px monospace";
+      lines.forEach((line, idx) => recCtx.fillText(line, 18, 28 + idx * 17));
+    }
 
     let audioCtx = null;
     let masterGain = null;
@@ -886,6 +1266,9 @@
 
     function buildDockHTML() {
       return `
+        <button type="button" class="xr-btn dock-btn ${state.isFullscreen ? "active" : ""}" data-action="toggle-fs">
+          ${state.isFullscreen ? "⛶ Salir Full" : "⛶ Pantalla Completa"}
+        </button>
         <button type="button" class="xr-btn dock-btn ${state.mode === "sbs" ? "active" : ""}" data-action="toggle-mode">
           ${state.mode === "sbs" ? "VR Estéreo" : "Mono"}
         </button>
@@ -895,6 +1278,10 @@
         <button type="button" class="xr-btn dock-btn ${state.windows.notes.visible ? "active" : ""}" data-action="toggle-win" data-val="notes">Notas</button>
         <button type="button" class="xr-btn dock-btn ${state.windows.draw.visible ? "active" : ""}" data-action="toggle-win" data-val="draw">Pizarra</button>
         <button type="button" class="xr-btn dock-btn ${state.showSkeleton ? "active" : ""}" data-action="toggle-skel">Mano</button>
+        <button type="button" class="xr-btn dock-btn ${state.showDebug ? "active" : ""}" data-action="toggle-debug">Debug</button>
+        <button type="button" class="xr-btn dock-btn ${state.isRecording ? "rec-active" : ""}" data-action="toggle-rec">
+          ${state.isRecording ? "⏹ Detener Rec" : "● Grabar"}
+        </button>
         <button type="button" class="xr-btn dock-btn" data-action="ipd-down">IPD-</button>
         <button type="button" class="xr-btn dock-btn" data-action="ipd-up">IPD+</button>
         <button type="button" class="xr-btn dock-btn" data-action="exit">✕</button>
@@ -903,6 +1290,8 @@
 
     function renderStages() {
       viewport.className = state.mode === "sbs" ? "mode-sbs" : "mode-mono";
+      debugBoxLeft.classList.toggle("visible", state.showDebug);
+      debugBoxRight.classList.toggle("visible", state.showDebug);
       stageLeft.innerHTML = buildStageHTML("left");
       stageRight.innerHTML = buildStageHTML("right");
       const dockHtml = buildDockHTML();
@@ -950,9 +1339,14 @@
 
     function triggerAction(action, val, id) {
       if (navigator.vibrate) navigator.vibrate(14);
+      logEvent("action", `${action}${val ? ":" + val : ""}`);
       switch (action) {
+        case "toggle-fs":
+          toggleFullscreen();
+          break;
         case "toggle-mode":
           state.mode = state.mode === "sbs" ? "mono" : "sbs";
+          state.hasSmoothInit = false;
           renderStages();
           break;
         case "recenter":
@@ -969,6 +1363,14 @@
         case "toggle-skel":
           state.showSkeleton = !state.showSkeleton;
           renderStages();
+          break;
+        case "toggle-debug":
+          state.showDebug = !state.showDebug;
+          renderStages();
+          break;
+        case "toggle-rec":
+          if (state.isRecording) stopDiagnosticRecording();
+          else startDiagnosticRecording();
           break;
         case "ipd-down":
           state.ipdOffset = Math.max(0, state.ipdOffset - 3);
@@ -1065,6 +1467,8 @@
       if (state.gyro.active && state.gyro.originYaw !== null) {
         const dYaw = shortestAngleDelta(state.gyro.yaw, state.gyro.originYaw);
         const dPitch = state.gyro.pitch - state.gyro.originPitch;
+        state.gyro.dYaw = dYaw;
+        state.gyro.dPitch = dPitch;
         dx = Math.max(-260, Math.min(260, -dYaw * 5.0));
         dy = Math.max(-180, Math.min(180, dPitch * 4.2));
       }
@@ -1088,15 +1492,13 @@
     }
 
     function processPointerInteraction() {
-      const eyeRect = document.getElementById("eye-left").getBoundingClientRect();
-      const px = eyeRect.left + state.smoothX * eyeRect.width;
-      const py = eyeRect.top + state.smoothY * eyeRect.height;
+      const eyeRect = eyeLeft.getBoundingClientRect();
+      const px = eyeRect.left + state.smoothPxX;
+      const py = eyeRect.top + state.smoothPxY;
 
-      const pctX = `${state.smoothX * 100}%`;
-      const pctY = `${state.smoothY * 100}%`;
       [cursorLeft, cursorRight].forEach((c) => {
-        c.style.left = pctX;
-        c.style.top = pctY;
+        c.style.left = `${state.smoothPxX}px`;
+        c.style.top = `${state.smoothPxY}px`;
         c.classList.toggle("visible", state.handDetected);
         c.classList.toggle("pinching", state.isPinching);
       });
@@ -1183,42 +1585,73 @@
       [13,17],[17,18],[18,19],[19,20],[0,17]
     ];
 
+    function drawSkeletonOnContext(ctx, landmarks, vw, vh, cw, ch, mirror) {
+      const pts = landmarks.map((lm) => mapLandmarkToEyePx(lm, vw, vh, cw, ch, mirror));
+
+      ctx.strokeStyle = state.isPinching ? "rgba(56, 189, 248, 0.92)" : "rgba(255, 255, 255, 0.58)";
+      ctx.lineWidth = 2.2;
+      ctx.lineCap = "round";
+      HAND_LINKS.forEach(([a, b]) => {
+        ctx.beginPath();
+        ctx.moveTo(pts[a].x, pts[a].y);
+        ctx.lineTo(pts[b].x, pts[b].y);
+        ctx.stroke();
+      });
+
+      ctx.strokeStyle = state.isPinching ? "#34d399" : "rgba(56, 189, 248, 0.7)";
+      ctx.lineWidth = state.isPinching ? 3 : 1.5;
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      ctx.moveTo(pts[4].x, pts[4].y);
+      ctx.lineTo(pts[8].x, pts[8].y);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      pts.forEach((p, idx) => {
+        const isPinchTip = idx === 4 || idx === 8;
+        ctx.fillStyle = isPinchTip ? (state.isPinching ? "#34d399" : "#38bdf8") : "rgba(255, 255, 255, 0.85)";
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, isPinchTip ? 5.5 : 3, 0, Math.PI * 2);
+        ctx.fill();
+      });
+    }
+
     function drawHandOverlay(landmarks) {
       const canvases = state.mode === "sbs" ? [handCanvasLeft, handCanvasRight] : [handCanvasLeft];
+      const vw = videoLeft.videoWidth || 1280;
+      const vh = videoLeft.videoHeight || 720;
+
       canvases.forEach((c) => {
-        if (c.width !== c.clientWidth || c.height !== c.clientHeight) {
-          c.width = c.clientWidth || 320;
-          c.height = c.clientHeight || 240;
+        const cw = c.clientWidth || 320;
+        const ch = c.clientHeight || 240;
+        if (c.width !== cw || c.height !== ch) {
+          c.width = cw;
+          c.height = ch;
         }
         const ctx = c.getContext("2d");
-        ctx.clearRect(0, 0, c.width, c.height);
+        ctx.clearRect(0, 0, cw, ch);
         if (!landmarks || !state.showSkeleton) return;
-
-        const w = c.width;
-        const h = c.height;
-        const gx = (p) => (state.mirror ? 1 - p.x : p.x) * w;
-        const gy = (p) => p.y * h;
-
-        ctx.strokeStyle = state.isPinching ? "rgba(56, 189, 248, 0.9)" : "rgba(255, 255, 255, 0.45)";
-        ctx.lineWidth = 2;
-        HAND_LINKS.forEach(([a, b]) => {
-          ctx.beginPath();
-          ctx.moveTo(gx(landmarks[a]), gy(landmarks[a]));
-          ctx.lineTo(gx(landmarks[b]), gy(landmarks[b]));
-          ctx.stroke();
-        });
-
-        [4, 8].forEach((idx) => {
-          ctx.fillStyle = state.isPinching ? "#38bdf8" : "#ffffff";
-          ctx.beginPath();
-          ctx.arc(gx(landmarks[idx]), gy(landmarks[idx]), 5, 0, Math.PI * 2);
-          ctx.fill();
-        });
+        drawSkeletonOnContext(ctx, landmarks, vw, vh, cw, ch, state.mirror);
       });
     }
 
     const PINCH_START = 0.056;
     const PINCH_END = 0.082;
+
+    function updateDebugOverlay() {
+      if (!state.showDebug) return;
+      const vw = videoLeft.videoWidth || 0;
+      const vh = videoLeft.videoHeight || 0;
+      const cw = eyeLeft.clientWidth || 0;
+      const ch = eyeLeft.clientHeight || 0;
+      const txt =
+        `FPS: ${state.fps} | REC: ${state.isRecording ? "ON" : "OFF"}\n` +
+        `Vid: ${vw}x${vh} | Eye: ${cw}x${ch}\n` +
+        `Hand: ${state.handDetected ? "OK" : "--"} | Pinch: ${state.pinchDist.toFixed(3)} (${state.isPinching ? "CLICK" : "open"})\n` +
+        `Gyro: Y=${state.gyro.dYaw.toFixed(1)} P=${state.gyro.dPitch.toFixed(1)} | Errs:${state.diag.errors.length}`;
+      debugBoxLeft.textContent = txt;
+      debugBoxRight.textContent = txt;
+    }
 
     function xrLoop() {
       if (!state.running) return;
@@ -1227,6 +1660,7 @@
       const now = performance.now();
       if (now - lastFpsTime >= 1000) {
         state.fps = frameCount;
+        if (state.isRecording) state.diag.fpsSamples.push(state.fps);
         frameCount = 0;
         lastFpsTime = now;
         document.querySelectorAll("[data-fps]").forEach((el) => (el.textContent = state.fps));
@@ -1239,35 +1673,60 @@
       if (handLandmarker && videoLeft.readyState >= 2 && videoLeft.currentTime !== lastVideoTime) {
         lastVideoTime = videoLeft.currentTime;
         const result = handLandmarker.detectForVideo(videoLeft, now);
+        const vw = videoLeft.videoWidth || 1280;
+        const vh = videoLeft.videoHeight || 720;
+        const cw = eyeLeft.clientWidth || 320;
+        const ch = eyeLeft.clientHeight || 240;
 
         if (result.landmarks && result.landmarks.length > 0) {
           const lm = result.landmarks[0];
+          state.lastLandmarks = lm;
           state.handDetected = true;
 
-          const thumb = lm[4];
-          const index = lm[8];
-          const midX = (thumb.x + index.x) / 2;
-          const midY = (thumb.y + index.y) / 2;
-          const targetX = state.mirror ? 1 - midX : midX;
-          const targetY = midY;
+          const pThumb = mapLandmarkToEyePx(lm[4], vw, vh, cw, ch, state.mirror);
+          const pIndex = mapLandmarkToEyePx(lm[8], vw, vh, cw, ch, state.mirror);
+          const targetPxX = (pThumb.x + pIndex.x) / 2;
+          const targetPxY = (pThumb.y + pIndex.y) / 2;
 
-          state.smoothX = state.smoothX * 0.65 + targetX * 0.35;
-          state.smoothY = state.smoothY * 0.65 + targetY * 0.35;
+          if (!state.hasSmoothInit) {
+            state.smoothPxX = targetPxX;
+            state.smoothPxY = targetPxY;
+            state.hasSmoothInit = true;
+          } else {
+            state.smoothPxX = state.smoothPxX * 0.6 + targetPxX * 0.4;
+            state.smoothPxY = state.smoothPxY * 0.6 + targetPxY * 0.4;
+          }
 
-          const dist = Math.hypot(thumb.x - index.x, thumb.y - index.y);
+          const aspect = vh / vw;
+          const dist = Math.hypot(lm[4].x - lm[8].x, (lm[4].y - lm[8].y) * aspect);
+          state.pinchDist = dist;
+          if (state.isRecording) {
+            if (dist < state.diag.minPinch) state.diag.minPinch = dist;
+            if (dist > state.diag.maxPinch) state.diag.maxPinch = dist;
+          }
+
           if (!state.isPinching && dist < PINCH_START) state.isPinching = true;
           else if (state.isPinching && dist > PINCH_END) state.isPinching = false;
 
-          setHudText(state.isPinching ? "● Pinch activo" : "✋ Mano detectada");
+          setHudText(
+            state.isRecording
+              ? (state.isPinching ? "● REC · Pinch activo" : "● REC · Mano OK")
+              : (state.isPinching ? "● Pinch activo" : "✋ Mano detectada")
+          );
           drawHandOverlay(lm);
         } else {
+          state.lastLandmarks = null;
           state.handDetected = false;
           state.isPinching = false;
-          setHudText("Muestra tu mano frente a la cámara");
+          state.hasSmoothInit = false;
+          setHudText(state.isRecording ? "● REC · Buscando mano…" : "Muestra tu mano frente a la cámara");
           drawHandOverlay(null);
         }
         processPointerInteraction();
       }
+
+      updateDebugOverlay();
+      if (state.isRecording) drawDiagnosticCompositeFrame();
 
       requestAnimationFrame(xrLoop);
     }
@@ -1303,6 +1762,7 @@
 
     async function startExperience() {
       btnStart.disabled = true;
+      state.showDebug = chkDebug.checked;
       setupStatus.textContent = "Solicitando acceso a cámara…";
 
       try {
@@ -1354,8 +1814,10 @@
 
         setupScreen.classList.add("hidden");
         state.running = true;
+        state.hasSmoothInit = false;
         setupStatus.textContent = "";
         btnStart.disabled = false;
+        logEvent("session", `started mode=${state.mode} mirror=${state.mirror}`);
         requestAnimationFrame(xrLoop);
       } catch (err) {
         console.error(err);
@@ -1365,6 +1827,7 @@
     }
 
     function stopExperience() {
+      if (state.isRecording) stopDiagnosticRecording();
       state.running = false;
       stopAmbientAudio();
       if (mediaStream) {
