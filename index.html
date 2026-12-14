@@ -327,6 +327,15 @@
       z-index: 16;
     }
 
+    .hand-menu-canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 18;
+    }
+
     .hand-canvas {
       position: absolute;
       inset: 0;
@@ -432,7 +441,8 @@
       align-items: center;
       justify-content: space-between;
       gap: 6px;
-      padding: 6px 8px;
+      padding: 7px 10px;
+      min-height: 24px;
       cursor: grab;
       border-top: 1px solid rgba(200, 255, 0, 0.45);
       background: #0A0D0B;
@@ -798,11 +808,11 @@
       </div>
 
       <div class="field">
-        <label for="pinch-mode-select">Sensibilidad del Pinch 3D (anti-falsos positivos)</label>
+        <label for="pinch-mode-select">Modo de Pinch</label>
         <select id="pinch-mode-select">
-          <option value="strict">Estricto (recomendado · cero falsos pinch)</option>
-          <option value="balanced">Balanceado</option>
-          <option value="relaxed">Suave (más fácil de activar)</option>
+          <option value="classic">Clásico (recomendado · rápido y natural)</option>
+          <option value="balanced">Balanceado (filtro 3D ligero)</option>
+          <option value="strict">Estricto (anti-falsos 3D)</option>
         </select>
       </div>
 
@@ -841,7 +851,9 @@
         </div>
         <div class="debug-box" id="debug-box-left"></div>
         <canvas class="hand-occ-canvas" id="hand-occ-left"></canvas>
+        <canvas class="hand-menu-canvas" id="hand-menu-left"></canvas>
         <div class="xr-cursor" id="cursor-left"></div>
+        <div class="xr-cursor" id="cursor-left-2"></div>
         <div class="xr-dock" id="dock-left"></div>
       </div>
     </div>
@@ -859,7 +871,9 @@
         </div>
         <div class="debug-box" id="debug-box-right"></div>
         <canvas class="hand-occ-canvas" id="hand-occ-right"></canvas>
+        <canvas class="hand-menu-canvas" id="hand-menu-right"></canvas>
         <div class="xr-cursor" id="cursor-right"></div>
+        <div class="xr-cursor" id="cursor-right-2"></div>
         <div class="xr-dock" id="dock-right"></div>
       </div>
     </div>
@@ -909,13 +923,13 @@
     }
     function loadPinchMode() {
       try {
-        const m = localStorage.getItem("visionxr_pinch_mode");
-        if (m === "strict" || m === "balanced" || m === "relaxed") return m;
+        const m = localStorage.getItem("visionxr_pinch_mode_v53");
+        if (m === "classic" || m === "balanced" || m === "strict") return m;
       } catch (_) {}
-      return "strict";
+      return "classic";
     }
     function savePinchMode(m) {
-      try { localStorage.setItem("visionxr_pinch_mode", m); } catch (_) {}
+      try { localStorage.setItem("visionxr_pinch_mode_v53", m); } catch (_) {}
     }
 
     const state = {
@@ -924,6 +938,24 @@
       isFullscreen: false,
       mirror: false,
       handOcclusion: true,
+      handMenuEnabled: true,
+      handMenu: {
+        open: false,
+        fistStartMs: 0,
+        fistProgress: 0,
+        openStartMs: 0,
+        cooldownUntil: 0,
+        activeFinger: -1,
+        dwellStartMs: 0,
+        dwellProgress: 0,
+        cx: 0,
+        cy: 0,
+        hasCenter: false,
+        dirtyCanvas: false,
+        lastTriggerLabel: "",
+        lastTriggerUntil: 0,
+        fingerStates: [false, false, false, false, false]
+      },
       showSkeleton: false,
       showDebug: false,
       isRecording: false,
@@ -956,8 +988,15 @@
       smoothPxX: 0,
       smoothPxY: 0,
       hasSmoothInit: false,
+      handsCount: 0,
       smoothLandmarks: null,
       lastLandmarks: null,
+      smoothHands: [null, null],
+      lastHands: [],
+      secHandVisible: false,
+      secPxX: 0,
+      secPxY: 0,
+      secPinching: false,
       gyro: {
         yaw: 0,
         pitch: 0,
@@ -1080,8 +1119,8 @@
         const h = c.clientHeight || perfCache.eyeH;
         if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
       });
-      const occW = Math.max(160, Math.round(perfCache.eyeW * 0.5));
-      const occH = Math.max(120, Math.round(perfCache.eyeH * 0.5));
+      const occW = Math.max(144, Math.round(perfCache.eyeW * 0.42));
+      const occH = Math.max(108, Math.round(perfCache.eyeH * 0.42));
       [handOccLeft, handOccRight, handCutoutCanvas].forEach((c) => {
         if (c.width !== occW || c.height !== occH) { c.width = occW; c.height = occH; }
       });
@@ -1118,6 +1157,8 @@
     const handCanvasRight = document.getElementById("hand-canvas-right");
     const handOccLeft = document.getElementById("hand-occ-left");
     const handOccRight = document.getElementById("hand-occ-right");
+    const handMenuLeft = document.getElementById("hand-menu-left");
+    const handMenuRight = document.getElementById("hand-menu-right");
     const handCutoutCanvas = document.createElement("canvas");
     const handCutoutCtx = handCutoutCanvas.getContext("2d");
     const scanGridLeft = document.getElementById("scan-grid-left");
@@ -1128,6 +1169,8 @@
     const dockRight = document.getElementById("dock-right");
     const cursorLeft = document.getElementById("cursor-left");
     const cursorRight = document.getElementById("cursor-right");
+    const cursorLeft2 = document.getElementById("cursor-left-2");
+    const cursorRight2 = document.getElementById("cursor-right-2");
     const hudPillLeft = document.getElementById("hud-pill-left");
     const hudPillRight = document.getElementById("hud-pill-right");
     const radarLeft = document.getElementById("radar-left");
@@ -1587,7 +1630,7 @@
       let applied = [];
       try {
         const cfg = JSON.parse(match[1].trim());
-        if (cfg.pinchMode && ["strict", "balanced", "relaxed"].includes(cfg.pinchMode)) {
+        if (cfg.pinchMode && ["classic", "balanced", "strict"].includes(cfg.pinchMode)) {
           state.pinchMode = cfg.pinchMode;
           savePinchMode(cfg.pinchMode);
           applied.push(`Pinch=${cfg.pinchMode}`);
@@ -1782,7 +1825,7 @@
           <div class="anchor-label">${escapeHtml(a.label)}</div>
           <div class="anchor-coords">${a.worldYaw}° · ${a.worldPitch}°</div>
           <button type="button" class="xr-btn" style="margin-top:6px;padding:3px 8px;font-size:10px;" data-action="del-anchor" data-id="${a.id}">Quitar</button>
-          <div class="win-bottom-bar" style="margin:8px -12px -10px;border-radius:0 0 18px 18px;padding:7px 10px;" data-drag-anchor="${a.id}">
+          <div class="win-bottom-bar" data-drag-anchor="${a.id}">
             <span class="drag-pill" style="width:46px;"></span>
           </div>
         </div>
@@ -1803,7 +1846,7 @@
               <div class="metric-pill"><span>Zoom</span><strong>${Math.round(state.optics.lensScale * 100)}%</strong></div>
               <div class="metric-pill"><span>Anclas</span><strong>${state.anchors.length}</strong></div>
             </div>
-          </div>          </div>
+          </div>
           <div class="win-bottom-bar" data-drag="clock">
             <span class="drag-pill"></span>
           </div>
@@ -1824,7 +1867,7 @@
               </button>
               <button type="button" class="xr-btn" data-action="audio-next">Siguiente ⏭</button>
             </div>
-          </div>          </div>
+          </div>
           <div class="win-bottom-bar" data-drag="audio">
             <span class="drag-pill"></span>
           </div>
@@ -1839,7 +1882,7 @@
           <div class="win-body">
             <div class="notes-list">${notesHtml}</div>
             <button type="button" class="xr-btn" style="width:100%" data-action="voice-note">🎙 Dictar nota</button>
-          </div>          </div>
+          </div>
           <div class="win-bottom-bar" data-drag="notes">
             <span class="drag-pill"></span>
           </div>
@@ -1862,7 +1905,7 @@
               </div>
               <button type="button" class="xr-btn" data-action="draw-clear">Limpiar</button>
             </div>
-          </div>          </div>
+          </div>
           <div class="win-bottom-bar" data-drag="draw">
             <span class="drag-pill"></span>
           </div>
@@ -1898,7 +1941,7 @@
               <input type="text" class="gemini-input" data-gemini-input="${eyeSuffix}" placeholder="Escribe feedback a Gemini…" />
               <button type="button" class="xr-btn active" data-action="gemini-send" data-val="${eyeSuffix}">➤</button>
             </div>
-          </div>          </div>
+          </div>
           <div class="win-bottom-bar" data-drag="gemini">
             <span class="drag-pill"></span>
           </div>
@@ -1926,8 +1969,9 @@
         <button type="button" class="xr-btn dock-btn ${state.windows.notes.visible ? "active" : ""}" data-action="toggle-win" data-val="notes">Notas</button>
         <button type="button" class="xr-btn dock-btn ${state.windows.draw.visible ? "active" : ""}" data-action="toggle-win" data-val="draw">Pizarra</button>
         <button type="button" class="xr-btn dock-btn ${state.windows.gemini.visible ? "active" : ""}" data-action="toggle-win" data-val="gemini">✨ Gemini</button>
-        <button type="button" class="xr-btn dock-btn" data-action="cycle-pinch">Pinch:${state.pinchMode === "strict" ? "Est" : (state.pinchMode === "balanced" ? "Bal" : "Sua")}</button>
+        <button type="button" class="xr-btn dock-btn" data-action="cycle-pinch">Pinch:${state.pinchMode === "classic" ? "Clás" : (state.pinchMode === "balanced" ? "Bal" : "Est")}</button>
         <button type="button" class="xr-btn dock-btn ${state.handOcclusion ? "active" : ""}" data-action="toggle-occ">✋ Mano</button>
+        <button type="button" class="xr-btn dock-btn ${state.handMenuEnabled ? "active" : ""}" data-action="toggle-hand-menu">◎ Menú</button>
         <button type="button" class="xr-btn dock-btn ${state.showSkeleton ? "active" : ""}" data-action="toggle-skel">🦴 Esq</button>
         <button type="button" class="xr-btn dock-btn ${state.showDebug ? "active" : ""}" data-action="toggle-debug">Debug</button>
         <button type="button" class="xr-btn dock-btn ${state.isRecording ? "rec-active" : ""}" data-action="toggle-rec">${state.isRecording ? "⏹ Rec" : "● Rec"}</button>
@@ -2057,6 +2101,17 @@
           setHudText(state.handOcclusion ? "✋ Máscara realista ON" : "✋ Máscara OFF");
           renderStages();
           break;
+        case "toggle-hand-menu":
+          state.handMenuEnabled = !state.handMenuEnabled;
+          if (!state.handMenuEnabled) {
+            state.handMenu.open = false;
+            state.handMenu.fistProgress = 0;
+            state.handMenu.dwellProgress = 0;
+            clearHandMenuCanvases();
+          }
+          setHudText(state.handMenuEnabled ? "◎ Menú en mano ON (puño)" : "◎ Menú en mano OFF");
+          renderStages();
+          break;
         case "toggle-skel":
           state.showSkeleton = !state.showSkeleton;
           if (!state.showSkeleton) {
@@ -2098,11 +2153,11 @@
           redrawAirCanvas();
           break;
         case "cycle-pinch": {
-          const order = ["strict", "balanced", "relaxed"];
+          const order = ["classic", "balanced", "strict"];
           const next = order[(order.indexOf(state.pinchMode) + 1) % order.length];
           state.pinchMode = next;
           savePinchMode(next);
-          setHudText(`Pinch 3D: ${next === "strict" ? "Estricto" : (next === "balanced" ? "Balanceado" : "Suave")}`);
+          setHudText(`Pinch: ${next === "classic" ? "Clásico" : (next === "balanced" ? "Balanceado" : "Estricto")}`);
           renderStages();
           break;
         }
@@ -2316,8 +2371,26 @@
         cursorRight.classList.toggle("visible", state.handDetected);
         cursorRight.classList.toggle("pinching", state.isPinching);
       }
+      const showSec = state.secHandVisible && !state.handMenu.open;
+      const sX = Math.round(state.secPxX);
+      const sY = Math.round(state.secPxY);
+      cursorLeft2.style.transform = `translate3d(${sX}px, ${sY}px, 0)`;
+      cursorLeft2.classList.toggle("visible", showSec);
+      cursorLeft2.classList.toggle("pinching", state.secPinching);
+      if (state.mode === "sbs") {
+        cursorRight2.style.transform = `translate3d(${sX}px, ${sY}px, 0)`;
+        cursorRight2.classList.toggle("visible", showSec);
+        cursorRight2.classList.toggle("pinching", state.secPinching);
+      }
 
-      if (!state.handDetected) {
+      if (!state.handDetected || state.handMenu.open) {
+        if (state.handMenu.open) {
+          cursorLeft.classList.remove("visible", "pinching");
+          if (state.mode === "sbs") cursorRight.classList.remove("visible", "pinching");
+          clearHoverHighlights();
+          wasPinching = false;
+          return;
+        }
         if (state.draggingWin || state.draggingAnchorId) {
           document.querySelectorAll(".dragging").forEach((el) => el.classList.remove("dragging"));
         }
@@ -2400,7 +2473,8 @@
         state.draw.currentStroke = null;
       }
 
-      const dragBar = el && el.closest("[data-drag]");
+      const headerWin = (el && !el.closest("[data-action]") && el.closest(".win-header")) ? el.closest(".xr-window[data-win]") : null;
+      const dragBar = (el && el.closest("[data-drag]")) || (headerWin ? { dataset: { drag: headerWin.dataset.win } } : null);
       if (dragBar) {
         const winKey = dragBar.dataset.drag;
         setHoverEls(document.querySelectorAll(`[data-drag="${winKey}"]`));
@@ -2492,27 +2566,17 @@
     }
 
     const FINGER_SEGMENTS = [
-      [1, 2, 0.34], [2, 3, 0.30], [3, 4, 0.25],
-      [5, 6, 0.26], [6, 7, 0.22], [7, 8, 0.19],
-      [9, 10, 0.27], [10, 11, 0.23], [11, 12, 0.19],
-      [13, 14, 0.25], [14, 15, 0.21], [15, 16, 0.18],
-      [17, 18, 0.22], [18, 19, 0.19], [19, 20, 0.16]
+      [1, 2, 0.38], [2, 3, 0.34], [3, 4, 0.29],
+      [5, 6, 0.30], [6, 7, 0.26], [7, 8, 0.23],
+      [9, 10, 0.31], [10, 11, 0.27], [11, 12, 0.23],
+      [13, 14, 0.29], [14, 15, 0.25], [15, 16, 0.22],
+      [17, 18, 0.26], [18, 19, 0.23], [19, 20, 0.20]
     ];
+    const FINGERTIP_IDS = [4, 8, 12, 16, 20];
 
-    function renderHandOcclusionCutout(landmarks, vw, vh, cw, ch, mirror) {
-      const ctx = handCutoutCtx;
-      ctx.clearRect(0, 0, cw, ch);
-      if (!landmarks || videoLeft.readyState < 2) return false;
-
+    function traceSingleHandSilhouette(ctx, landmarks, vw, vh, cw, ch, mirror) {
       const pts = landmarks.map((lm) => mapLandmarkToEyePx(lm, vw, vh, cw, ch, mirror));
       const palmPx = Math.max(12, Math.hypot(pts[5].x - pts[17].x, pts[5].y - pts[17].y));
-
-      ctx.save();
-      ctx.globalCompositeOperation = "source-over";
-      ctx.fillStyle = "#ffffff";
-      ctx.strokeStyle = "#ffffff";
-      ctx.lineCap = "round";
-      ctx.lineJoin = "round";
 
       ctx.beginPath();
       ctx.moveTo(pts[0].x, pts[0].y);
@@ -2524,24 +2588,52 @@
       ctx.lineTo(pts[17].x, pts[17].y);
       ctx.closePath();
       ctx.fill();
-      ctx.lineWidth = palmPx * 0.28;
+      ctx.lineWidth = palmPx * 0.34;
       ctx.stroke();
 
-      const armDx = pts[0].x - pts[9].x;
-      const armDy = pts[0].y - pts[9].y;
-      ctx.lineWidth = palmPx * 0.68;
+      const thenarX = pts[1].x * 0.42 + pts[2].x * 0.38 + pts[5].x * 0.20;
+      const thenarY = pts[1].y * 0.42 + pts[2].y * 0.38 + pts[5].y * 0.20;
       ctx.beginPath();
-      ctx.moveTo(pts[0].x, pts[0].y);
-      ctx.lineTo(pts[0].x + armDx * 0.85, pts[0].y + armDy * 0.85);
-      ctx.stroke();
+      ctx.arc(thenarX, thenarY, palmPx * 0.32, 0, Math.PI * 2);
+      ctx.fill();
+
+      const hypoX = pts[0].x * 0.45 + pts[17].x * 0.55;
+      const hypoY = pts[0].y * 0.45 + pts[17].y * 0.55;
+      ctx.beginPath();
+      ctx.arc(hypoX, hypoY, palmPx * 0.24, 0, Math.PI * 2);
+      ctx.fill();
 
       for (let i = 0; i < FINGER_SEGMENTS.length; i++) {
         const [a, b, wRatio] = FINGER_SEGMENTS[i];
-        ctx.lineWidth = Math.max(5, palmPx * (wRatio + 0.03));
+        ctx.lineWidth = Math.max(6, palmPx * wRatio);
         ctx.beginPath();
         ctx.moveTo(pts[a].x, pts[a].y);
         ctx.lineTo(pts[b].x, pts[b].y);
         ctx.stroke();
+      }
+      const tipR = Math.max(4, palmPx * 0.135);
+      for (let i = 0; i < FINGERTIP_IDS.length; i++) {
+        const tp = pts[FINGERTIP_IDS[i]];
+        ctx.beginPath();
+        ctx.arc(tp.x, tp.y, tipR, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    function renderHandOcclusionCutout(handsList, vw, vh, cw, ch, mirror) {
+      const ctx = handCutoutCtx;
+      ctx.clearRect(0, 0, cw, ch);
+      if (!handsList || handsList.length === 0 || videoLeft.readyState < 2) return false;
+
+      ctx.save();
+      ctx.globalCompositeOperation = "source-over";
+      ctx.fillStyle = "#ffffff";
+      ctx.strokeStyle = "#ffffff";
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+
+      for (let h = 0; h < handsList.length; h++) {
+        traceSingleHandSilhouette(ctx, handsList[h], vw, vh, cw, ch, mirror);
       }
 
       ctx.globalCompositeOperation = "source-in";
@@ -2555,7 +2647,13 @@
       return true;
     }
 
-    function drawHandOverlay(landmarks) {
+    let _hadOverlayLastFrame = false;
+
+    function drawHandOverlay(handsList) {
+      const hasHands = handsList && handsList.length > 0;
+      if (!hasHands && !_hadOverlayLastFrame) return;
+      _hadOverlayLastFrame = hasHands;
+
       const isSbs = state.mode === "sbs";
       const vw = videoLeft.videoWidth || 640;
       const vh = videoLeft.videoHeight || 480;
@@ -2566,15 +2664,19 @@
           const c = skelCanvases[i];
           const ctx = c.getContext("2d");
           ctx.clearRect(0, 0, c.width, c.height);
-          if (landmarks) drawSkeletonOnContext(ctx, landmarks, vw, vh, c.width, c.height, state.mirror);
+          if (hasHands) {
+            for (let h = 0; h < handsList.length; h++) {
+              drawSkeletonOnContext(ctx, handsList[h], vw, vh, c.width, c.height, state.mirror);
+            }
+          }
         }
       }
 
       if (state.handOcclusion) {
-        const occW = handCutoutCanvas.width || 180;
-        const occH = handCutoutCanvas.height || 140;
-        const hasCutout = landmarks
-          ? renderHandOcclusionCutout(landmarks, vw, vh, occW, occH, state.mirror)
+        const occW = handCutoutCanvas.width || 160;
+        const occH = handCutoutCanvas.height || 120;
+        const hasCutout = hasHands
+          ? renderHandOcclusionCutout(handsList, vw, vh, occW, occH, state.mirror)
           : false;
 
         const occCanvases = isSbs ? [handOccLeft, handOccRight] : [handOccLeft];
@@ -2590,62 +2692,46 @@
       }
     }
 
+    // ==================== CLASSIC RESPONSIVE + DUAL-HAND PINCH ENGINE (v5.3) ====================
     const PINCH_PROFILES = {
-      strict:   { ratioStart: 0.30, ratioEnd: 0.44, maxMeters: 0.029, startFrames: 4, endFrames: 2, minConf: 0.72 },
-      balanced: { ratioStart: 0.36, ratioEnd: 0.49, maxMeters: 0.034, startFrames: 3, endFrames: 2, minConf: 0.65 },
-      relaxed:  { ratioStart: 0.42, ratioEnd: 0.55, maxMeters: 0.040, startFrames: 2, endFrames: 2, minConf: 0.58 }
+      classic:  { ratioStart: 0.46, ratioEnd: 0.60, maxMeters: 0.055, startFrames: 2, endFrames: 2, minConf: 0.42, useStrictGuards: false },
+      balanced: { ratioStart: 0.38, ratioEnd: 0.52, maxMeters: 0.038, startFrames: 2, endFrames: 2, minConf: 0.55, useStrictGuards: true },
+      strict:   { ratioStart: 0.30, ratioEnd: 0.44, maxMeters: 0.029, startFrames: 4, endFrames: 2, minConf: 0.72, useStrictGuards: true }
     };
-    const PINCH_RATIO_START = 0.30;
-    const PINCH_RATIO_END = 0.44;
-    const PINCH_START_FRAMES = 4;
+    const PINCH_RATIO_START = 0.46;
+    const PINCH_RATIO_END = 0.60;
 
     function dist3D(a, b) {
       return Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
     }
 
-    function smoothHandLandmarks(rawLm, vw, vh) {
-      if (!state.smoothLandmarks || state.smoothLandmarks.length !== rawLm.length) {
-        state.smoothLandmarks = rawLm.map((p) => ({ x: p.x, y: p.y, z: p.z || 0 }));
-        state.wristJitter = 0;
-        return state.smoothLandmarks;
+    function smoothHandSlot(rawLm, slotIdx, vw, vh) {
+      const prev = state.smoothHands[slotIdx];
+      if (!prev || prev.length !== rawLm.length) {
+        const init = rawLm.map((p) => ({ x: p.x, y: p.y, z: p.z || 0 }));
+        state.smoothHands[slotIdx] = init;
+        if (slotIdx === 0) state.wristJitter = 0;
+        return init;
       }
-
-      const prev = state.smoothLandmarks;
-      let knuckleMove = 0;
-      [5, 9, 13, 17].forEach((i) => {
-        knuckleMove += Math.hypot(rawLm[i].x - prev[i].x, rawLm[i].y - prev[i].y);
-      });
-      knuckleMove /= 4;
-
-      const wristJump = Math.hypot(rawLm[0].x - prev[0].x, rawLm[0].y - prev[0].y);
-      state.wristJitter = state.wristJitter * 0.7 + (wristJump * Math.max(vw, vh)) * 0.3;
-
+      if (slotIdx === 0) {
+        const wristJump = Math.hypot(rawLm[0].x - prev[0].x, rawLm[0].y - prev[0].y);
+        state.wristJitter = state.wristJitter * 0.7 + (wristJump * Math.max(vw, vh)) * 0.3;
+      }
       const out = new Array(rawLm.length);
       for (let i = 0; i < rawLm.length; i++) {
-        let tx = rawLm[i].x;
-        let ty = rawLm[i].y;
-        let tz = rawLm[i].z || 0;
-
-        if (i === 0 && wristJump > 0.11 && knuckleMove < 0.045) {
-          const vx = rawLm[9].x + (rawLm[9].x - rawLm[12].x) * 1.05;
-          const vy = rawLm[9].y + (rawLm[9].y - rawLm[12].y) * 1.05;
-          tx = prev[0].x * 0.55 + vx * 0.45;
-          ty = prev[0].y * 0.55 + vy * 0.45;
-        }
-
-        const alpha = i === 0 ? 0.24 : 0.48;
+        const alpha = i === 0 ? 0.35 : 0.54;
         out[i] = {
-          x: prev[i].x + (tx - prev[i].x) * alpha,
-          y: prev[i].y + (ty - prev[i].y) * alpha,
-          z: prev[i].z + (tz - prev[i].z) * alpha
+          x: prev[i].x + (rawLm[i].x - prev[i].x) * alpha,
+          y: prev[i].y + (rawLm[i].y - prev[i].y) * alpha,
+          z: prev[i].z + ((rawLm[i].z || 0) - prev[i].z) * alpha
         };
       }
-      state.smoothLandmarks = out;
+      state.smoothHands[slotIdx] = out;
       return out;
     }
 
     function evaluatePinch3D(lm, worldLm, confidence, vw, vh) {
-      const prof = PINCH_PROFILES[state.pinchMode] || PINCH_PROFILES.strict;
+      const prof = PINCH_PROFILES[state.pinchMode] || PINCH_PROFILES.classic;
       const aspect = vh / vw;
       const dist2D = Math.hypot(lm[4].x - lm[8].x, (lm[4].y - lm[8].y) * aspect);
       const palmWidth2D = Math.max(0.035, Math.hypot(lm[5].x - lm[17].x, (lm[5].y - lm[17].y) * aspect));
@@ -2653,42 +2739,432 @@
 
       let ratio3D = ratio2D;
       let meters = ratio2D * 0.08;
-      let thumbCloserToTipThanPip = true;
-      let thumbCloserToTipThanMcp = true;
-      let indexNotFoldedFist = true;
+      let rejectReason = "";
+      let wantsPinch = false;
 
       if (worldLm && worldLm.length >= 21) {
         const palmWidth3D = Math.max(0.055, dist3D(worldLm[5], worldLm[17]));
         meters = dist3D(worldLm[4], worldLm[8]);
         ratio3D = meters / palmWidth3D;
+      }
 
+      if (!prof.useStrictGuards) {
+        const effectiveRatio = Math.min(ratio2D, ratio3D);
+        if (confidence < prof.minConf) {
+          rejectReason = "lowConf";
+        } else if (effectiveRatio < prof.ratioStart) {
+          wantsPinch = true;
+        }
+        const wantsRelease = effectiveRatio > prof.ratioEnd;
+        return { dist2D, ratio3D: effectiveRatio, mm: meters * 1000, wantsPinch, wantsRelease, rejectReason, prof };
+      }
+
+      let thumbCloserToTipThanPip = true;
+      let thumbCloserToTipThanMcp = true;
+      let indexNotFoldedFist = true;
+      if (worldLm && worldLm.length >= 21) {
+        const palmWidth3D = Math.max(0.055, dist3D(worldLm[5], worldLm[17]));
         const thumbToPip = dist3D(worldLm[4], worldLm[6]);
-        thumbCloserToTipThanPip = meters < thumbToPip * 0.92;
-
         const thumbToMcp = dist3D(worldLm[4], worldLm[5]);
-        thumbCloserToTipThanMcp = meters < thumbToMcp * 0.88;
-
-        indexNotFoldedFist = dist3D(worldLm[8], worldLm[5]) > palmWidth3D * 0.42;
+        thumbCloserToTipThanPip = meters < thumbToPip * 0.94;
+        thumbCloserToTipThanMcp = meters < thumbToMcp * 0.90;
+        indexNotFoldedFist = dist3D(worldLm[8], worldLm[5]) > palmWidth3D * 0.40;
       }
 
-      let rejectReason = "";
-      let wantsPinch = false;
+      if (confidence < prof.minConf) rejectReason = "lowConf";
+      else if (!thumbCloserToTipThanPip) rejectReason = "pip";
+      else if (!thumbCloserToTipThanMcp) rejectReason = "knuckle";
+      else if (!indexNotFoldedFist) rejectReason = "fist";
+      else if (ratio3D < prof.ratioStart && meters < prof.maxMeters && ratio2D < 0.62) wantsPinch = true;
 
-      if (confidence < prof.minConf) {
-        rejectReason = "lowConf";
-      } else if (!thumbCloserToTipThanPip) {
-        rejectReason = "pip";
-      } else if (!thumbCloserToTipThanMcp) {
-        rejectReason = "knuckle";
-      } else if (!indexNotFoldedFist) {
-        rejectReason = "fist";
-      } else if (ratio3D < prof.ratioStart && meters < prof.maxMeters && ratio2D < 0.55) {
-        wantsPinch = true;
-      }
-
-      const wantsRelease = ratio3D > prof.ratioEnd || meters > (prof.maxMeters + 0.015) || !indexNotFoldedFist;
-
+      const wantsRelease = ratio3D > prof.ratioEnd || meters > (prof.maxMeters + 0.018);
       return { dist2D, ratio3D, mm: meters * 1000, wantsPinch, wantsRelease, rejectReason, prof };
+    }
+
+    // ==================== HAND-ANCHORED RADIAL APP MENU (v5.3) ====================
+    const HAND_MENU_APPS = [
+      { finger: 0, fingerName: "PULGAR",  short: "01", label: "RELOJ",   win: "clock"  },
+      { finger: 1, fingerName: "ÍNDICE",  short: "02", label: "AUDIO",   win: "audio"  },
+      { finger: 2, fingerName: "MEDIO",   short: "03", label: "NOTAS",   win: "notes"  },
+      { finger: 3, fingerName: "ANULAR",  short: "04", label: "PIZARRA", win: "draw"   },
+      { finger: 4, fingerName: "MEÑIQUE", short: "05", label: "GEMINI",  win: "gemini" }
+    ];
+    const FIST_ACTIVATE_MS = 350;
+    const FINGER_DWELL_MS = 750;
+    const PALM_CLOSE_MS = 350;
+
+    function playRadialBeep(freq = 680, dur = 0.08) {
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        if (!window._xrBeepCtx) window._xrBeepCtx = new AudioCtx();
+        const ac = window._xrBeepCtx;
+        if (ac.state === "suspended") ac.resume().catch(() => {});
+        const osc = ac.createOscillator();
+        const gain = ac.createGain();
+        osc.type = "triangle";
+        osc.frequency.setValueAtTime(freq, ac.currentTime);
+        gain.gain.setValueAtTime(0.06, ac.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + dur);
+        osc.connect(gain);
+        gain.connect(ac.destination);
+        osc.start();
+        osc.stop(ac.currentTime + dur);
+      } catch (_) {}
+    }
+
+    function clearHandMenuCanvases() {
+      if (!state.handMenu.dirtyCanvas) return;
+      handMenuLeft.getContext("2d").clearRect(0, 0, handMenuLeft.width, handMenuLeft.height);
+      handMenuRight.getContext("2d").clearRect(0, 0, handMenuRight.width, handMenuRight.height);
+      state.handMenu.dirtyCanvas = false;
+    }
+
+    function detectFingerStates(lm, worldLm, vw, vh) {
+      const use3D = worldLm && worldLm.length >= 21;
+      const pts = use3D ? worldLm : lm;
+      const aspect = vh / vw;
+      const d = (a, b) => use3D
+        ? Math.hypot(pts[a].x - pts[b].x, pts[a].y - pts[b].y, pts[a].z - pts[b].z)
+        : Math.hypot(pts[a].x - pts[b].x, (pts[a].y - pts[b].y) * aspect);
+
+      const palmW = Math.max(use3D ? 0.05 : 0.035, d(5, 17));
+      const pc = {
+        x: (pts[0].x + pts[5].x + pts[9].x + pts[13].x + pts[17].x) * 0.2,
+        y: (pts[0].y + pts[5].y + pts[9].y + pts[13].y + pts[17].y) * 0.2,
+        z: use3D ? (pts[0].z + pts[5].z + pts[9].z + pts[13].z + pts[17].z) * 0.2 : 0
+      };
+      const dPalm = (idx) => use3D
+        ? Math.hypot(pts[idx].x - pc.x, pts[idx].y - pc.y, pts[idx].z - pc.z)
+        : Math.hypot(pts[idx].x - pc.x, (pts[idx].y - pc.y) * aspect);
+
+      const thumbExtScore = (d(4, 17) / Math.max(0.001, d(3, 17))) - 1.0;
+      const thumbSpread = d(4, 5) / palmW;
+      const thumbExt = thumbExtScore > 0.07 && thumbSpread > 0.58;
+      const thumbCurled = thumbSpread < 0.55 || d(4, 9) / palmW < 0.65;
+
+      const specs = [
+        [5, 6, 8, 0.78],
+        [9, 10, 12, 0.82],
+        [13, 14, 16, 0.74],
+        [17, 18, 20, 0.60]
+      ];
+      const extended = [thumbExt, false, false, false, false];
+      const curled = [thumbCurled, false, false, false, false];
+      const scores = [thumbExt ? thumbSpread : 0, 0, 0, 0, 0];
+
+      for (let i = 0; i < 4; i++) {
+        const [mcp, pip, tip, minLen] = specs[i];
+        const tipPalm = dPalm(tip);
+        const pipPalm = dPalm(pip);
+        const tipMcp = d(tip, mcp) / palmW;
+        const ratio = tipPalm / Math.max(0.001, pipPalm);
+        const isExt = ratio > 1.15 && tipMcp > minLen;
+        const isCurled = ratio < 1.06 || tipMcp < (minLen * 0.78);
+        extended[i + 1] = isExt;
+        curled[i + 1] = isCurled;
+        scores[i + 1] = isExt ? (ratio * tipMcp) : 0;
+      }
+
+      const isFist = curled[1] && curled[2] && curled[3] && curled[4];
+      const extCount = extended.filter(Boolean).length;
+      const isOpenPalm = extCount >= 4;
+
+      let activeFinger = -1;
+      if (extCount === 1) {
+        activeFinger = extended.indexOf(true);
+      } else if (extCount === 2) {
+        let bestIdx = -1, bestScore = 0, secondScore = 0;
+        for (let i = 0; i < 5; i++) {
+          if (scores[i] > bestScore) {
+            secondScore = bestScore;
+            bestScore = scores[i];
+            bestIdx = i;
+          } else if (scores[i] > secondScore) {
+            secondScore = scores[i];
+          }
+        }
+        if (bestIdx >= 0 && bestScore > secondScore * 1.28) activeFinger = bestIdx;
+      }
+
+      return { extended, curled, isFist, isOpenPalm, activeFinger };
+    }
+
+    function updateHandRadialMenu(lm, worldLm, vw, vh, cw, ch, now) {
+      const hm = state.handMenu;
+      if (!state.handMenuEnabled || !lm) {
+        hm.fistStartMs = 0;
+        hm.fistProgress = 0;
+        if (!lm && hm.open && state.handMissFrames > 8) {
+          hm.open = false;
+          hm.dwellStartMs = 0;
+          hm.dwellProgress = 0;
+          hm.activeFinger = -1;
+        }
+        if (!hm.open) clearHandMenuCanvases();
+        return;
+      }
+
+      const p0 = mapLandmarkToEyePx(lm[0], vw, vh, cw, ch, state.mirror);
+      const p5 = mapLandmarkToEyePx(lm[5], vw, vh, cw, ch, state.mirror);
+      const p9 = mapLandmarkToEyePx(lm[9], vw, vh, cw, ch, state.mirror);
+      const p13 = mapLandmarkToEyePx(lm[13], vw, vh, cw, ch, state.mirror);
+      const p17 = mapLandmarkToEyePx(lm[17], vw, vh, cw, ch, state.mirror);
+      const targetCx = (p0.x + p5.x + p9.x + p13.x + p17.x) * 0.2;
+      const targetCy = (p0.y + p5.y + p9.y + p13.y + p17.y) * 0.2;
+
+      if (!hm.hasCenter) {
+        hm.cx = targetCx;
+        hm.cy = targetCy;
+        hm.hasCenter = true;
+      } else {
+        hm.cx += (targetCx - hm.cx) * 0.32;
+        hm.cy += (targetCy - hm.cy) * 0.32;
+      }
+
+      if (state.draggingWin || state.draggingAnchorId || (state.isPinching && !hm.open)) {
+        hm.fistStartMs = 0;
+        hm.fistProgress = 0;
+        if (!hm.open) clearHandMenuCanvases();
+        return;
+      }
+
+      const fg = detectFingerStates(lm, worldLm, vw, vh);
+      hm.fingerStates = fg.extended;
+
+      if (!hm.open) {
+        if (now < hm.cooldownUntil) {
+          hm.fistStartMs = 0;
+          hm.fistProgress = 0;
+          if (now > hm.lastTriggerUntil) clearHandMenuCanvases();
+          else drawHandRadialMenuOnEyes(cw, ch, now);
+          return;
+        }
+        if (fg.isFist) {
+          if (!hm.fistStartMs) hm.fistStartMs = now;
+          hm.fistProgress = Math.min(1, (now - hm.fistStartMs) / FIST_ACTIVATE_MS);
+          if (hm.fistProgress >= 1) {
+            hm.open = true;
+            hm.fistStartMs = 0;
+            hm.fistProgress = 0;
+            hm.openStartMs = 0;
+            hm.activeFinger = -1;
+            hm.dwellStartMs = 0;
+            hm.dwellProgress = 0;
+            playRadialBeep(520, 0.06);
+            setHudText("◎ MENÚ RADIAL · Levanta 1 dedo");
+          }
+        } else {
+          hm.fistStartMs = 0;
+          hm.fistProgress = Math.max(0, hm.fistProgress - 0.14);
+        }
+      } else {
+        if (fg.isOpenPalm) {
+          if (!hm.openStartMs) hm.openStartMs = now;
+          hm.activeFinger = -1;
+          hm.dwellStartMs = 0;
+          hm.dwellProgress = 0;
+          if (now - hm.openStartMs >= PALM_CLOSE_MS) {
+            hm.open = false;
+            hm.openStartMs = 0;
+            hm.cooldownUntil = now + 500;
+            playRadialBeep(320, 0.05);
+            setHudText("◎ Menú cerrado");
+            clearHandMenuCanvases();
+            return;
+          }
+        } else {
+          hm.openStartMs = 0;
+          if (fg.activeFinger >= 0) {
+            if (hm.activeFinger !== fg.activeFinger) {
+              hm.activeFinger = fg.activeFinger;
+              hm.dwellStartMs = now;
+              hm.dwellProgress = 0;
+            } else {
+              hm.dwellProgress = Math.min(1, (now - hm.dwellStartMs) / FINGER_DWELL_MS);
+              if (hm.dwellProgress >= 1) {
+                const app = HAND_MENU_APPS[hm.activeFinger];
+                if (app && state.windows[app.win]) {
+                  const winCfg = state.windows[app.win];
+                  winCfg.visible = !winCfg.visible;
+                  if (winCfg.visible) {
+                    winCfg.worldYaw = Math.round(state.gyro.relYaw);
+                    winCfg.worldPitch = Math.round(Math.max(-35, Math.min(35, state.gyro.relPitch)));
+                  }
+                  hm.lastTriggerLabel = `${app.short} ${app.label} ${winCfg.visible ? "ON" : "OFF"}`;
+                  hm.lastTriggerUntil = now + 1100;
+                  setHudText(`✓ ${hm.lastTriggerLabel}`);
+                  playRadialBeep(winCfg.visible ? 880 : 440, 0.09);
+                  renderStages();
+                }
+                hm.open = false;
+                hm.activeFinger = -1;
+                hm.dwellStartMs = 0;
+                hm.dwellProgress = 0;
+                hm.cooldownUntil = now + 900;
+              }
+            }
+          } else {
+            hm.activeFinger = -1;
+            hm.dwellStartMs = 0;
+            hm.dwellProgress = 0;
+          }
+        }
+      }
+
+      if (hm.open || hm.fistProgress > 0.06 || now < hm.lastTriggerUntil) {
+        drawHandRadialMenuOnEyes(cw, ch, now);
+      } else {
+        clearHandMenuCanvases();
+      }
+    }
+
+    function drawHandRadialMenu(ctx, cw, ch, now) {
+      const hm = state.handMenu;
+      ctx.clearRect(0, 0, cw, ch);
+
+      const isSbs = state.mode === "sbs";
+      const scale = isSbs ? 0.78 : 1.0;
+      const cx = Math.max(85 * scale, Math.min(cw - 85 * scale, hm.cx));
+      const cy = Math.max(85 * scale, Math.min(ch - 85 * scale, hm.cy));
+
+      ctx.save();
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+
+      if (!hm.open && now < hm.lastTriggerUntil && hm.fistProgress <= 0.06) {
+        const w = 136 * scale, h = 28 * scale;
+        ctx.fillStyle = "#C8FF00";
+        ctx.fillRect(cx - w / 2, cy - h / 2, w, h);
+        ctx.strokeStyle = "#050606";
+        ctx.lineWidth = 2;
+        ctx.strokeRect(cx - w / 2, cy - h / 2, w, h);
+        ctx.fillStyle = "#050606";
+        ctx.font = `700 ${Math.round(11 * scale)}px "JetBrains Mono", monospace`;
+        ctx.fillText(`✓ ${hm.lastTriggerLabel}`, cx, cy);
+        ctx.restore();
+        return;
+      }
+
+      if (!hm.open && hm.fistProgress > 0.06) {
+        const r = 34 * scale;
+        ctx.strokeStyle = "rgba(200, 255, 0, 0.25)";
+        ctx.lineWidth = 3 * scale;
+        ctx.beginPath();
+        ctx.arc(cx, cy, r, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.strokeStyle = "#C8FF00";
+        ctx.lineWidth = 4 * scale;
+        ctx.beginPath();
+        ctx.arc(cx, cy, r, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * hm.fistProgress);
+        ctx.stroke();
+
+        ctx.fillStyle = "rgba(7, 8, 8, 0.85)";
+        ctx.fillRect(cx - 38 * scale, cy - 9 * scale, 76 * scale, 18 * scale);
+        ctx.fillStyle = "#C8FF00";
+        ctx.font = `700 ${Math.round(9 * scale)}px "JetBrains Mono", monospace`;
+        ctx.fillText("OPEN MENU", cx, cy);
+        ctx.restore();
+        return;
+      }
+
+      const outerR = 78 * scale;
+      const innerR = 30 * scale;
+      const sectorSpan = (Math.PI * 2) / 5;
+      const startOffset = -Math.PI / 2 - sectorSpan / 2;
+      const gap = 0.06;
+
+      ctx.fillStyle = "rgba(7, 8, 8, 0.82)";
+      ctx.beginPath();
+      ctx.arc(cx, cy, outerR + 3 * scale, 0, Math.PI * 2);
+      ctx.fill();
+
+      for (let i = 0; i < 5; i++) {
+        const app = HAND_MENU_APPS[i];
+        const a0 = startOffset + i * sectorSpan + gap;
+        const a1 = startOffset + (i + 1) * sectorSpan - gap;
+        const mid = (a0 + a1) * 0.5;
+        const isSelected = hm.activeFinger === i;
+        const isWinOpen = state.windows[app.win]?.visible;
+
+        ctx.beginPath();
+        ctx.arc(cx, cy, outerR, a0, a1);
+        ctx.arc(cx, cy, innerR, a1, a0, true);
+        ctx.closePath();
+
+        ctx.fillStyle = isSelected
+          ? "#C8FF00"
+          : (isWinOpen ? "rgba(200, 255, 0, 0.16)" : "rgba(18, 22, 19, 0.92)");
+        ctx.fill();
+
+        ctx.strokeStyle = isSelected ? "#FFFFFF" : (isWinOpen ? "#C8FF00" : "rgba(200, 255, 0, 0.45)");
+        ctx.lineWidth = isSelected ? 2.2 * scale : 1.2 * scale;
+        ctx.stroke();
+
+        if (isSelected && hm.dwellProgress > 0.01) {
+          ctx.strokeStyle = "#FFFFFF";
+          ctx.lineWidth = 4.5 * scale;
+          ctx.beginPath();
+          ctx.arc(cx, cy, outerR + 5 * scale, a0, a0 + (a1 - a0) * hm.dwellProgress);
+          ctx.stroke();
+        }
+
+        const midR = (innerR + outerR) * 0.52;
+        const lx = cx + Math.cos(mid) * midR;
+        const ly = cy + Math.sin(mid) * midR;
+
+        ctx.fillStyle = isSelected ? "#050606" : "#C8FF00";
+        ctx.font = `700 ${Math.round(8 * scale)}px "JetBrains Mono", monospace`;
+        ctx.fillText(app.fingerName, lx, ly - 7 * scale);
+
+        ctx.fillStyle = isSelected ? "#050606" : "#ECEEE8";
+        ctx.font = `700 ${Math.round(9.5 * scale)}px "Chakra Petch", sans-serif`;
+        ctx.fillText(app.label, lx, ly + 4 * scale);
+
+        if (isWinOpen) {
+          ctx.fillStyle = isSelected ? "#050606" : "#C8FF00";
+          ctx.font = `700 ${Math.round(7 * scale)}px "JetBrains Mono", monospace`;
+          ctx.fillText("● ON", lx, ly + 14 * scale);
+        }
+      }
+
+      ctx.fillStyle = "#070808";
+      ctx.beginPath();
+      ctx.arc(cx, cy, innerR - 2 * scale, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "#C8FF00";
+      ctx.lineWidth = 1.5 * scale;
+      ctx.stroke();
+
+      if (hm.activeFinger >= 0) {
+        const pct = Math.round(hm.dwellProgress * 100);
+        ctx.strokeStyle = "#C8FF00";
+        ctx.lineWidth = 3.5 * scale;
+        ctx.beginPath();
+        ctx.arc(cx, cy, innerR - 5 * scale, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * hm.dwellProgress);
+        ctx.stroke();
+
+        ctx.fillStyle = "#C8FF00";
+        ctx.font = `700 ${Math.round(11 * scale)}px "JetBrains Mono", monospace`;
+        ctx.fillText(`${pct}%`, cx, cy);
+      } else {
+        ctx.fillStyle = "#C8FF00";
+        ctx.font = `700 ${Math.round(8.5 * scale)}px "JetBrains Mono", monospace`;
+        ctx.fillText("1 DEDO", cx, cy - 4 * scale);
+        ctx.fillStyle = "#9BA398";
+        ctx.font = `600 ${Math.round(7 * scale)}px "JetBrains Mono", monospace`;
+        ctx.fillText("PALMA=SALIR", cx, cy + 7 * scale);
+      }
+      ctx.restore();
+    }
+
+    function drawHandRadialMenuOnEyes(cw, ch, now) {
+      state.handMenu.dirtyCanvas = true;
+      drawHandRadialMenu(handMenuLeft.getContext("2d"), handMenuLeft.width || cw, handMenuLeft.height || ch, now);
+      if (state.mode === "sbs") {
+        drawHandRadialMenu(handMenuRight.getContext("2d"), handMenuRight.width || cw, handMenuRight.height || ch, now);
+      }
     }
 
     function updateDebugOverlay() {
@@ -2698,9 +3174,10 @@
       perfCache.lastDebugTime = now;
       const txt =
         `FPS:${state.fps} | MP:${perfCache.mpMs.toFixed(0)}ms | Pinch:${state.pinchMode}\n` +
-        `Hand:${state.handDetected ? "OK" : "--"} ${Math.round(state.handConfidence * 100)}% Jit:${state.wristJitter.toFixed(0)}px ${state.pinchRejectedReason}\n` +
+        `Hands:${state.handsCount} (${Math.round(state.handConfidence * 100)}%) Jit:${state.wristJitter.toFixed(0)}px ${state.pinchRejectedReason}\n` +
         `Pinch3D: R=${state.pinchRatio3D.toFixed(2)} (${Math.round(state.pinchMm)}mm) ${state.isPinching ? "ON" : "OFF"}\n` +
-        `360° Yaw:${state.gyro.relYaw.toFixed(0)}° Pitch:${state.gyro.relPitch.toFixed(0)}° | Vid:${videoLeft.videoWidth}x${videoLeft.videoHeight}`;
+        `360° Yaw:${state.gyro.relYaw.toFixed(0)}° Pitch:${state.gyro.relPitch.toFixed(0)}° | Vid:${videoLeft.videoWidth}x${videoLeft.videoHeight}\n` +
+        `Radial:${state.handMenu.open ? "OPEN" : "IDLE"} Dedo:${state.handMenu.activeFinger >= 0 ? HAND_MENU_APPS[state.handMenu.activeFinger].fingerName : "--"} ${Math.round(state.handMenu.dwellProgress * 100)}%`;
       debugBoxLeft.textContent = txt;
       if (state.mode === "sbs") debugBoxRight.textContent = txt;
     }
@@ -2725,108 +3202,160 @@
 
       if (handLandmarker && videoLeft.readyState >= 2 && videoLeft.currentTime !== lastVideoTime) {
         lastVideoTime = videoLeft.currentTime;
-        if (perfCache.mpMs > 26 && (++perfCache.mpSkipCounter % 2 === 1)) {
+        if (perfCache.mpMs > 24 && (++perfCache.mpSkipCounter % 2 === 1)) {
           processPointerInteraction();
         } else {
-        const tMp0 = performance.now();
-        const result = handLandmarker.detectForVideo(videoLeft, now);
-        perfCache.mpMs = perfCache.mpMs * 0.7 + (performance.now() - tMp0) * 0.3;
-        const vw = videoLeft.videoWidth || 640;
-        const vh = videoLeft.videoHeight || 480;
-        const cw = perfCache.eyeW || 320;
-        const ch = perfCache.eyeH || 240;
+          const tMp0 = performance.now();
+          const result = handLandmarker.detectForVideo(videoLeft, now);
+          perfCache.mpMs = perfCache.mpMs * 0.7 + (performance.now() - tMp0) * 0.3;
+          const vw = videoLeft.videoWidth || 640;
+          const vh = videoLeft.videoHeight || 480;
+          const cw = perfCache.eyeW || 320;
+          const ch = perfCache.eyeH || 240;
 
-        if (result.landmarks && result.landmarks.length > 0) {
-          state.handMissFrames = 0;
-          const lm = smoothHandLandmarks(result.landmarks[0], vw, vh);
-          const worldLm = (result.worldLandmarks && result.worldLandmarks.length > 0) ? result.worldLandmarks[0] : null;
-          const handConf = result.handednesses?.[0]?.[0]?.score ?? 0.85;
+          if (result.landmarks && result.landmarks.length > 0) {
+            state.handMissFrames = 0;
+            const numDet = Math.min(2, result.landmarks.length);
+            state.handsCount = numDet;
 
-          state.lastLandmarks = lm;
-          state.handDetected = true;
-          state.handConfidence = handConf;
+            const smoothedHands = [];
+            const worldHands = [];
+            const handConfs = [];
+            const handPinches = [];
 
-          const pThumb = mapLandmarkToEyePx(lm[4], vw, vh, cw, ch, state.mirror);
-          const pIndex = mapLandmarkToEyePx(lm[8], vw, vh, cw, ch, state.mirror);
-          const targetPxX = pThumb.x * 0.25 + pIndex.x * 0.75;
-          const targetPxY = pThumb.y * 0.25 + pIndex.y * 0.75;
-
-          const pinch = evaluatePinch3D(lm, worldLm, handConf, vw, vh);
-          state.pinchDist = pinch.dist2D;
-          state.pinchRatio3D = pinch.ratio3D;
-          state.pinchMm = pinch.mm;
-          state.pinchRejectedReason = pinch.rejectReason;
-
-          if (state.isRecording) {
-            if (pinch.ratio3D < state.diag.minPinch) state.diag.minPinch = pinch.ratio3D;
-            if (pinch.ratio3D > state.diag.maxPinch) state.diag.maxPinch = pinch.ratio3D;
-          }
-
-          if (!state.hasSmoothInit) {
-            state.smoothPxX = targetPxX;
-            state.smoothPxY = targetPxY;
-            state.hasSmoothInit = true;
-          } else {
-            const moveDelta = Math.hypot(targetPxX - state.smoothPxX, targetPxY - state.smoothPxY);
-            let alpha = Math.min(0.55, Math.max(0.20, moveDelta / 44));
-            if (!state.isPinching && pinch.ratio3D < pinch.prof.ratioEnd) {
-              alpha *= 0.6;
+            for (let h = 0; h < numDet; h++) {
+              const sLm = smoothHandSlot(result.landmarks[h], h, vw, vh);
+              const wLm = (result.worldLandmarks && result.worldLandmarks[h]) ? result.worldLandmarks[h] : null;
+              const hConf = result.handednesses?.[h]?.[0]?.score ?? 0.85;
+              smoothedHands.push(sLm);
+              worldHands.push(wLm);
+              handConfs.push(hConf);
+              handPinches.push(evaluatePinch3D(sLm, wLm, hConf, vw, vh));
             }
-            state.smoothPxX += (targetPxX - state.smoothPxX) * alpha;
-            state.smoothPxY += (targetPxY - state.smoothPxY) * alpha;
-          }
+            if (numDet < 2) state.smoothHands[1] = null;
 
-          if (!state.isPinching) {
-            state.pinchReleaseFrames = 0;
-            if (pinch.wantsPinch) {
-              state.pinchHoldFrames++;
-              if (state.pinchHoldFrames >= pinch.prof.startFrames) {
-                state.isPinching = true;
+            let primaryIdx = 0;
+            if (numDet === 2 && !state.draggingWin && !state.draggingAnchorId && handPinches[1].wantsPinch && !handPinches[0].wantsPinch) {
+              primaryIdx = 1;
+            }
+            const secIdx = numDet === 2 ? (1 - primaryIdx) : -1;
+
+            const lm = smoothedHands[primaryIdx];
+            const worldLm = worldHands[primaryIdx];
+            const handConf = handConfs[primaryIdx];
+            const pinch = handPinches[primaryIdx];
+
+            state.lastLandmarks = lm;
+            state.lastHands = smoothedHands;
+            state.handDetected = true;
+            state.handConfidence = handConf;
+
+            const pThumb = mapLandmarkToEyePx(lm[4], vw, vh, cw, ch, state.mirror);
+            const pIndex = mapLandmarkToEyePx(lm[8], vw, vh, cw, ch, state.mirror);
+            const targetPxX = pThumb.x * 0.25 + pIndex.x * 0.75;
+            const targetPxY = pThumb.y * 0.25 + pIndex.y * 0.75;
+
+            if (secIdx >= 0) {
+              const sLm = smoothedHands[secIdx];
+              const sT = mapLandmarkToEyePx(sLm[4], vw, vh, cw, ch, state.mirror);
+              const sI = mapLandmarkToEyePx(sLm[8], vw, vh, cw, ch, state.mirror);
+              state.secHandVisible = true;
+              state.secPxX = sT.x * 0.25 + sI.x * 0.75;
+              state.secPxY = sT.y * 0.25 + sI.y * 0.75;
+              state.secPinching = handPinches[secIdx].wantsPinch;
+            } else {
+              state.secHandVisible = false;
+              state.secPinching = false;
+            }
+
+            state.pinchDist = pinch.dist2D;
+            state.pinchRatio3D = pinch.ratio3D;
+            state.pinchMm = pinch.mm;
+            state.pinchRejectedReason = pinch.rejectReason;
+
+            if (state.isRecording) {
+              if (pinch.ratio3D < state.diag.minPinch) state.diag.minPinch = pinch.ratio3D;
+              if (pinch.ratio3D > state.diag.maxPinch) state.diag.maxPinch = pinch.ratio3D;
+            }
+
+            if (!state.hasSmoothInit) {
+              state.smoothPxX = targetPxX;
+              state.smoothPxY = targetPxY;
+              state.hasSmoothInit = true;
+            } else {
+              const moveDelta = Math.hypot(targetPxX - state.smoothPxX, targetPxY - state.smoothPxY);
+              let alpha = Math.min(0.60, Math.max(0.24, moveDelta / 40));
+              if (!state.isPinching && pinch.ratio3D < pinch.prof.ratioEnd) alpha *= 0.65;
+              state.smoothPxX += (targetPxX - state.smoothPxX) * alpha;
+              state.smoothPxY += (targetPxY - state.smoothPxY) * alpha;
+            }
+
+            if (!state.isPinching) {
+              state.pinchReleaseFrames = 0;
+              if (pinch.wantsPinch) {
+                state.pinchHoldFrames++;
+                if (state.pinchHoldFrames >= pinch.prof.startFrames) {
+                  state.isPinching = true;
+                  state.pinchHoldFrames = 0;
+                }
+              } else {
                 state.pinchHoldFrames = 0;
               }
             } else {
               state.pinchHoldFrames = 0;
-            }
-          } else {
-            state.pinchHoldFrames = 0;
-            if (pinch.wantsRelease) {
-              state.pinchReleaseFrames++;
-              if (state.pinchReleaseFrames >= pinch.prof.endFrames) {
-                state.isPinching = false;
+              if (pinch.wantsRelease) {
+                state.pinchReleaseFrames++;
+                if (state.pinchReleaseFrames >= pinch.prof.endFrames) {
+                  state.isPinching = false;
+                  state.pinchReleaseFrames = 0;
+                }
+              } else {
                 state.pinchReleaseFrames = 0;
               }
-            } else {
-              state.pinchReleaseFrames = 0;
             }
-          }
 
-          if (!state.scan.active && !state.gemini.loading && !state.gemini.listening) {
-            setHudText(
-              state.isRecording
-                ? (state.isPinching ? "● REC · Pinch 3D" : "● REC · Mano OK")
-                : (state.isPinching ? "● Pinch activo" : `✋ ${Math.round(state.gyro.relYaw)}°`)
-            );
-          }
-          drawHandOverlay(lm);
-        } else {
-          state.handMissFrames++;
-          if (state.handMissFrames > 3) {
-            state.lastLandmarks = null;
-            state.smoothLandmarks = null;
-            state.handDetected = false;
-            state.handConfidence = 0;
-            state.isPinching = false;
-            state.pinchHoldFrames = 0;
-            state.pinchReleaseFrames = 0;
-            state.pinchRejectedReason = "";
-            state.hasSmoothInit = false;
-            if (!state.scan.active && !state.gemini.loading && !state.gemini.listening) {
-              setHudText(state.isRecording ? "● REC · Buscando mano…" : `Vista ${Math.round(state.gyro.relYaw)}°`);
+            if (!state.scan.active && !state.gemini.loading && !state.gemini.listening && !state.handMenu.open && now > state.handMenu.lastTriggerUntil) {
+              setHudText(
+                state.isRecording
+                  ? (state.isPinching ? "● REC · Pinch" : `● REC · ${numDet}M OK`)
+                  : (state.isPinching ? "● Pinch activo" : `✋ ${numDet}M · ${Math.round(state.gyro.relYaw)}°`)
+              );
             }
-            drawHandOverlay(null);
+            drawHandOverlay(smoothedHands);
+
+            let menuHandIdx = primaryIdx;
+            if (!state.handMenu.open && numDet === 2) {
+              const fg0 = detectFingerStates(smoothedHands[0], worldHands[0], vw, vh);
+              const fg1 = detectFingerStates(smoothedHands[1], worldHands[1], vw, vh);
+              if (fg1.isFist && !fg0.isFist) menuHandIdx = 1;
+              else if (fg0.isFist) menuHandIdx = 0;
+            }
+            updateHandRadialMenu(smoothedHands[menuHandIdx], worldHands[menuHandIdx], vw, vh, cw, ch, now);
+          } else {
+            state.handMissFrames++;
+            if (state.handMissFrames > 3) {
+              state.handsCount = 0;
+              state.lastLandmarks = null;
+              state.lastHands = [];
+              state.smoothHands = [null, null];
+              state.secHandVisible = false;
+              state.secPinching = false;
+              updateHandRadialMenu(null, null, vw, vh, cw, ch, now);
+              state.smoothLandmarks = null;
+              state.handDetected = false;
+              state.handConfidence = 0;
+              state.isPinching = false;
+              state.pinchHoldFrames = 0;
+              state.pinchReleaseFrames = 0;
+              state.pinchRejectedReason = "";
+              state.hasSmoothInit = false;
+              if (!state.scan.active && !state.gemini.loading && !state.gemini.listening) {
+                setHudText(state.isRecording ? "● REC · Buscando manos…" : `Vista ${Math.round(state.gyro.relYaw)}°`);
+              }
+              drawHandOverlay(null);
+            }
           }
-        }
-        processPointerInteraction();
+          processPointerInteraction();
         }
       }
 
@@ -2848,10 +3377,10 @@
             delegate: "GPU"
           },
           runningMode: "VIDEO",
-          numHands: 1,
-          minHandDetectionConfidence: 0.65,
-          minHandPresenceConfidence: 0.65,
-          minTrackingConfidence: 0.65
+          numHands: 2,
+          minHandDetectionConfidence: 0.55,
+          minHandPresenceConfidence: 0.55,
+          minTrackingConfidence: 0.55
         });
       } catch (_) {
         handLandmarker = await HandLandmarker.createFromOptions(vision, {
@@ -2860,7 +3389,7 @@
             delegate: "CPU"
           },
           runningMode: "VIDEO",
-          numHands: 1
+          numHands: 2
         });
       }
     }
