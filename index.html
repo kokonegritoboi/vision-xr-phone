@@ -272,9 +272,78 @@
       display: flex;
       align-items: center;
       justify-content: center;
-      background: #000000;
+      background-color: #050606;
+      background-image:
+        linear-gradient(rgba(200, 255, 0, 0.045) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(200, 255, 0, 0.045) 1px, transparent 1px);
+      background-size: 18px 18px;
       overflow: hidden;
     }
+
+    /* Cybernetic Visor Frame living strictly in the outer bezel (never crops the lens) */
+    .visor-bezel {
+      position: absolute;
+      inset: 5px;
+      pointer-events: none;
+      z-index: 1;
+      border: 1px solid rgba(200, 255, 0, 0.22);
+    }
+
+    .visor-bezel::before,
+    .visor-bezel::after {
+      content: "";
+      position: absolute;
+      width: 14px;
+      height: 14px;
+      border-color: var(--volt);
+      border-style: solid;
+    }
+
+    .visor-bezel::before {
+      top: -1px;
+      left: -1px;
+      border-width: 2px 0 0 2px;
+    }
+
+    .visor-bezel::after {
+      bottom: -1px;
+      right: -1px;
+      border-width: 0 2px 2px 0;
+    }
+
+    .bezel-tag {
+      position: absolute;
+      font-family: var(--font-mono);
+      font-size: 8px;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      color: rgba(200, 255, 0, 0.65);
+      background: #050606;
+      padding: 0 4px;
+      text-transform: uppercase;
+    }
+
+    .bezel-tag.tl { top: -5px; left: 16px; }
+    .bezel-tag.tr { top: -5px; right: 10px; color: rgba(236, 238, 232, 0.5); }
+    .bezel-tag.bl { bottom: -5px; left: 10px; color: rgba(236, 238, 232, 0.45); }
+    .bezel-tag.br { bottom: -5px; right: 16px; }
+
+    .bezel-ticks {
+      position: absolute;
+      top: 50%;
+      width: 5px;
+      height: 54px;
+      transform: translateY(-50%);
+      background: repeating-linear-gradient(
+        180deg,
+        rgba(200, 255, 0, 0.55) 0 2px,
+        transparent 2px 6px
+      );
+    }
+    .bezel-ticks.left { left: 2px; }
+    .bezel-ticks.right { right: 2px; }
+
+    #xr-viewport.mode-mono .visor-bezel { display: none; }
 
     #xr-viewport.mode-mono #slot-left { width: 100%; }
     #xr-viewport.mode-mono #slot-right { display: none; }
@@ -290,8 +359,10 @@
     }
 
     #xr-viewport.mode-sbs .eye {
-      border-radius: 30px !important;
-      box-shadow: inset 0 0 42px 14px rgba(0, 0, 0, 0.88);
+      z-index: 2;
+      border-radius: 26px !important;
+      border: 1px solid rgba(200, 255, 0, 0.35);
+      box-shadow: inset 0 0 38px 12px rgba(0, 0, 0, 0.86), 0 0 0 1px rgba(200, 255, 0, 0.14);
     }
 
     .lens-vignette {
@@ -644,8 +715,14 @@
 
     #xr-viewport.mode-sbs .hud-top { top: 16px; transform: translateX(-50%) scale(0.76); transform-origin: top center; }
 
+    .hud-row {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
     .hud-pill {
-      padding: 3px 10px;
+      padding: 3px 9px;
       font-size: 10px;
       font-weight: 700;
       background: var(--volt);
@@ -653,6 +730,29 @@
       color: #050606;
       white-space: nowrap;
       letter-spacing: 0.08em;
+    }
+
+    .hud-sys-clock {
+      padding: 3px 8px;
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: 700;
+      background: rgba(7, 8, 8, 0.92);
+      border: 1px solid var(--volt);
+      color: var(--volt);
+      white-space: nowrap;
+      letter-spacing: 0.06em;
+    }
+
+    .hud-sys-clock span {
+      color: #ECEEE8;
+      margin-left: 5px;
+      font-size: 9px;
+    }
+
+    .xr-cursor.standby {
+      opacity: 0.34 !important;
+      border-style: dashed !important;
     }
 
     .radar-bar {
@@ -839,6 +939,7 @@
     <div id="center-divider"></div>
 
     <div class="eye-slot" id="slot-left">
+      <div class="visor-bezel"><span class="bezel-tag tl">OPTIC_L // 28.93</span><span class="bezel-tag tr">HORIZON_LOCK</span><span class="bezel-tag bl">MARATHON_XR</span><span class="bezel-tag br">SYS_OK</span><span class="bezel-ticks left"></span><span class="bezel-ticks right"></span></div>
       <div class="eye" id="eye-left">
         <video class="cam-video" id="video-left" autoplay playsinline muted></video>
         <canvas class="hand-canvas" id="hand-canvas-left"></canvas>
@@ -846,11 +947,13 @@
         <div class="spatial-stage" id="stage-left"></div>
         <div class="lens-vignette"></div>
         <div class="hud-top">
-          <div class="hud-pill" id="hud-pill-left">Buscando mano…</div>
+          <div class="hud-row">
+            <div class="hud-pill" id="hud-pill-left">STANDBY</div>
+            <div class="hud-sys-clock"><strong data-clock-time>--:--</strong><span data-fps-hud>-- FPS</span></div>
+          </div>
           <div class="radar-bar" id="radar-left"></div>
         </div>
         <div class="debug-box" id="debug-box-left"></div>
-        <canvas class="hand-occ-canvas" id="hand-occ-left"></canvas>
         <canvas class="hand-menu-canvas" id="hand-menu-left"></canvas>
         <div class="xr-cursor" id="cursor-left"></div>
         <div class="xr-cursor" id="cursor-left-2"></div>
@@ -859,6 +962,7 @@
     </div>
 
     <div class="eye-slot" id="slot-right">
+      <div class="visor-bezel"><span class="bezel-tag tl">OPTIC_R // 28.93</span><span class="bezel-tag tr">HORIZON_LOCK</span><span class="bezel-tag bl">MARATHON_XR</span><span class="bezel-tag br">SYS_OK</span><span class="bezel-ticks left"></span><span class="bezel-ticks right"></span></div>
       <div class="eye" id="eye-right">
         <video class="cam-video" id="video-right" autoplay playsinline muted></video>
         <canvas class="hand-canvas" id="hand-canvas-right"></canvas>
@@ -866,11 +970,13 @@
         <div class="spatial-stage" id="stage-right"></div>
         <div class="lens-vignette"></div>
         <div class="hud-top">
-          <div class="hud-pill" id="hud-pill-right">Buscando mano…</div>
+          <div class="hud-row">
+            <div class="hud-pill" id="hud-pill-right">STANDBY</div>
+            <div class="hud-sys-clock"><strong data-clock-time>--:--</strong><span data-fps-hud>-- FPS</span></div>
+          </div>
           <div class="radar-bar" id="radar-right"></div>
         </div>
         <div class="debug-box" id="debug-box-right"></div>
-        <canvas class="hand-occ-canvas" id="hand-occ-right"></canvas>
         <canvas class="hand-menu-canvas" id="hand-menu-right"></canvas>
         <div class="xr-cursor" id="cursor-right"></div>
         <div class="xr-cursor" id="cursor-right-2"></div>
@@ -937,7 +1043,11 @@
       mode: "sbs",
       isFullscreen: false,
       mirror: false,
-      handOcclusion: true,
+      handOcclusion: false,
+      handIntentActive: false,
+      handPrevPalmX: 0,
+      handPrevPalmY: 0,
+      handIntentFrames: 0,
       handMenuEnabled: true,
       handMenu: {
         open: false,
@@ -1004,10 +1114,14 @@
         originPitch: null,
         active: false,
         relYaw: 0,
-        relPitch: 0
+        relPitch: 0,
+        relRoll: 0,
+        lastRawYaw: null,
+        lastRawPitch: null,
+        usingAbsolute: false
       },
       windows: {
-        clock:  { visible: true,  worldYaw: -20, worldPitch: 6 },
+        clock:  { visible: false, worldYaw: -20, worldPitch: 6 },
         notes:  { visible: false, worldYaw:  20, worldPitch: 6 },
         audio:  { visible: false, worldYaw: -22, worldPitch: -14 },
         draw:   { visible: false, worldYaw:  22, worldPitch: -14 },
@@ -1119,17 +1233,13 @@
         const h = c.clientHeight || perfCache.eyeH;
         if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
       });
-      const occW = Math.max(144, Math.round(perfCache.eyeW * 0.42));
-      const occH = Math.max(108, Math.round(perfCache.eyeH * 0.42));
-      [handOccLeft, handOccRight, handCutoutCanvas].forEach((c) => {
-        if (c.width !== occW || c.height !== occH) { c.width = occW; c.height = occH; }
-      });
     }
 
     function refreshWorldDomCache() {
       perfCache.worldElsLeft = Array.from(stageLeft.querySelectorAll("[data-world-yaw]"));
       perfCache.worldElsRight = Array.from(stageRight.querySelectorAll("[data-world-yaw]"));
       perfCache.fpsEls = Array.from(document.querySelectorAll("[data-fps]"));
+      perfCache.fpsHudEls = Array.from(document.querySelectorAll("[data-fps-hud]"));
       perfCache.clockEls = Array.from(document.querySelectorAll("[data-clock-time]"));
       perfCache.lastHoverEls = [];
       perfCache.lastRadarYaw = 9999;
@@ -1155,12 +1265,10 @@
     const videoRight = document.getElementById("video-right");
     const handCanvasLeft = document.getElementById("hand-canvas-left");
     const handCanvasRight = document.getElementById("hand-canvas-right");
-    const handOccLeft = document.getElementById("hand-occ-left");
-    const handOccRight = document.getElementById("hand-occ-right");
+
     const handMenuLeft = document.getElementById("hand-menu-left");
     const handMenuRight = document.getElementById("hand-menu-right");
-    const handCutoutCanvas = document.createElement("canvas");
-    const handCutoutCtx = handCutoutCanvas.getContext("2d");
+
     const scanGridLeft = document.getElementById("scan-grid-left");
     const scanGridRight = document.getElementById("scan-grid-right");
     const stageLeft = document.getElementById("stage-left");
@@ -1970,7 +2078,6 @@
         <button type="button" class="xr-btn dock-btn ${state.windows.draw.visible ? "active" : ""}" data-action="toggle-win" data-val="draw">Pizarra</button>
         <button type="button" class="xr-btn dock-btn ${state.windows.gemini.visible ? "active" : ""}" data-action="toggle-win" data-val="gemini">✨ Gemini</button>
         <button type="button" class="xr-btn dock-btn" data-action="cycle-pinch">Pinch:${state.pinchMode === "classic" ? "Clás" : (state.pinchMode === "balanced" ? "Bal" : "Est")}</button>
-        <button type="button" class="xr-btn dock-btn ${state.handOcclusion ? "active" : ""}" data-action="toggle-occ">✋ Mano</button>
         <button type="button" class="xr-btn dock-btn ${state.handMenuEnabled ? "active" : ""}" data-action="toggle-hand-menu">◎ Menú</button>
         <button type="button" class="xr-btn dock-btn ${state.showSkeleton ? "active" : ""}" data-action="toggle-skel">🦴 Esq</button>
         <button type="button" class="xr-btn dock-btn ${state.showDebug ? "active" : ""}" data-action="toggle-debug">Debug</button>
@@ -1997,6 +2104,8 @@
       } else if (state.running && videoRight.paused) {
         videoRight.play().catch(() => {});
       }
+      const initClk = new Date().toLocaleTimeString("es-MX", { hour: "2-digit", minute: "2-digit" });
+      for (let i = 0; i < perfCache.clockEls.length; i++) perfCache.clockEls[i].textContent = initClk;
       projectWorldElements(true);
       ["left", "right"].forEach((s) => {
         const box = document.getElementById(`gemini-chat-${s}`);
@@ -2092,15 +2201,7 @@
             renderStages();
           }
           break;
-        case "toggle-occ":
-          state.handOcclusion = !state.handOcclusion;
-          if (!state.handOcclusion) {
-            handOccLeft.getContext("2d").clearRect(0, 0, handOccLeft.width, handOccLeft.height);
-            handOccRight.getContext("2d").clearRect(0, 0, handOccRight.width, handOccRight.height);
-          }
-          setHudText(state.handOcclusion ? "✋ Máscara realista ON" : "✋ Máscara OFF");
-          renderStages();
-          break;
+
         case "toggle-hand-menu":
           state.handMenuEnabled = !state.handMenuEnabled;
           if (!state.handMenuEnabled) {
@@ -2210,8 +2311,17 @@
 
     function setupGyroscope() {
       const DEG = Math.PI / 180;
-      const handler = (ev) => {
+      let absReceived = false;
+
+      const processOrientation = (ev, isAbs) => {
         if (ev.alpha === null && ev.beta === null) return;
+        if (isAbs) {
+          absReceived = true;
+          state.gyro.usingAbsolute = true;
+        } else if (absReceived) {
+          return;
+        }
+
         state.gyro.active = true;
         const a = (ev.alpha || 0) * DEG;
         const b = (ev.beta || 0) * DEG;
@@ -2225,25 +2335,72 @@
         const vy = -sa * sg + ca * sb * cg;
         const vz = -cb * cg;
 
-        const yaw = Math.atan2(vx, vy) * (180 / Math.PI);
-        const pitch = Math.asin(Math.max(-1, Math.min(1, vz))) * (180 / Math.PI);
+        const rawYaw = Math.atan2(vx, vy) * (180 / Math.PI);
+        const rawPitch = Math.asin(Math.max(-1, Math.min(1, vz))) * (180 / Math.PI);
 
-        state.gyro.yaw = yaw;
-        state.gyro.pitch = pitch;
-        if (state.gyro.originYaw === null) {
-          state.gyro.originYaw = yaw;
-          state.gyro.originPitch = pitch;
+        // Compute true horizon roll from gravity vector projected onto screen axes
+        const scrAngle = ((screen.orientation && typeof screen.orientation.angle === "number")
+          ? screen.orientation.angle
+          : (typeof window.orientation === "number" ? window.orientation : 0)) % 360;
+        const normAngle = (scrAngle + 360) % 360;
+
+        let rightZ, upZ;
+        if (normAngle === 90) {
+          rightZ = -sb;
+          upZ = -cb * sg;
+        } else if (normAngle === 270) {
+          rightZ = sb;
+          upZ = cb * sg;
+        } else if (normAngle === 180) {
+          rightZ = cb * sg;
+          upZ = -sb;
+        } else {
+          rightZ = -cb * sg;
+          upZ = sb;
         }
-        state.gyro.relYaw = shortestAngleDelta(yaw, state.gyro.originYaw);
-        state.gyro.relPitch = pitch - state.gyro.originPitch;
+        let targetRoll = Math.atan2(rightZ, upZ) * (180 / Math.PI);
+        if (!Number.isFinite(targetRoll)) targetRoll = 0;
+        targetRoll = Math.max(-55, Math.min(55, targetRoll));
+        const rollDelta = shortestAngleDelta(targetRoll, state.gyro.relRoll);
+        if (Math.abs(rollDelta) > 0.15) {
+          state.gyro.relRoll += rollDelta * 0.28;
+        }
+
+        if (state.gyro.originYaw === null) {
+          state.gyro.originYaw = rawYaw;
+          state.gyro.originPitch = rawPitch;
+          state.gyro.lastRawYaw = rawYaw;
+          state.gyro.lastRawPitch = rawPitch;
+        } else {
+          // Adaptive stillness micro-drift absorber: cancels slow 0.02-0.08 deg/frame hardware creep
+          const dYawStep = shortestAngleDelta(rawYaw, state.gyro.lastRawYaw);
+          const dPitchStep = rawPitch - state.gyro.lastRawPitch;
+          state.gyro.lastRawYaw = rawYaw;
+          state.gyro.lastRawPitch = rawPitch;
+          if (Math.abs(dYawStep) < 0.09 && Math.abs(dPitchStep) < 0.09) {
+            state.gyro.originYaw = shortestAngleDelta(state.gyro.originYaw + dYawStep, 0);
+          }
+        }
+
+        state.gyro.yaw = rawYaw;
+        state.gyro.pitch = rawPitch;
+        state.gyro.relYaw = shortestAngleDelta(rawYaw, state.gyro.originYaw);
+        state.gyro.relPitch = rawPitch - state.gyro.originPitch;
+      };
+
+      const startListeners = () => {
+        if ("ondeviceorientationabsolute" in window) {
+          window.addEventListener("deviceorientationabsolute", (ev) => processOrientation(ev, true));
+        }
+        window.addEventListener("deviceorientation", (ev) => processOrientation(ev, false));
       };
 
       if (typeof DeviceOrientationEvent !== "undefined" && typeof DeviceOrientationEvent.requestPermission === "function") {
         DeviceOrientationEvent.requestPermission().then((res) => {
-          if (res === "granted") window.addEventListener("deviceorientation", handler);
+          if (res === "granted") startListeners();
         }).catch(() => {});
       } else {
-        window.addEventListener("deviceorientation", handler);
+        startListeners();
       }
     }
 
@@ -2299,10 +2456,12 @@
 
           const screenX = Math.round((cx + dYaw * FOV_PX_PER_DEG + depthOffset) * 2) * 0.5;
           const screenY = Math.round((cy - dPitch * FOV_PX_PER_DEG) * 2) * 0.5;
-          if (force || el._lastX !== screenX || el._lastY !== screenY) {
+          const rollQ = Math.round(state.gyro.relRoll * 2) * 0.5;
+          if (force || el._lastX !== screenX || el._lastY !== screenY || el._lastRoll !== rollQ) {
             el._lastX = screenX;
             el._lastY = screenY;
-            el.style.transform = `translate3d(${screenX}px, ${screenY}px, 0) translate(-50%, -50%) scale(${uiScale})`;
+            el._lastRoll = rollQ;
+            el.style.transform = `translate3d(${screenX}px, ${screenY}px, 0) translate(-50%, -50%) rotate(${rollQ}deg) scale(${uiScale})`;
           }
         }
       }
@@ -2364,12 +2523,15 @@
       const cX = Math.round(state.smoothPxX);
       const cY = Math.round(state.smoothPxY);
       cursorLeft.style.transform = `translate3d(${cX}px, ${cY}px, 0)`;
+      const standby = state.handDetected && !state.handIntentActive;
       cursorLeft.classList.toggle("visible", state.handDetected);
-      cursorLeft.classList.toggle("pinching", state.isPinching);
+      cursorLeft.classList.toggle("standby", standby);
+      cursorLeft.classList.toggle("pinching", state.isPinching && !standby);
       if (state.mode === "sbs") {
         cursorRight.style.transform = `translate3d(${cX}px, ${cY}px, 0)`;
         cursorRight.classList.toggle("visible", state.handDetected);
-        cursorRight.classList.toggle("pinching", state.isPinching);
+        cursorRight.classList.toggle("standby", standby);
+        cursorRight.classList.toggle("pinching", state.isPinching && !standby);
       }
       const showSec = state.secHandVisible && !state.handMenu.open;
       const sX = Math.round(state.secPxX);
@@ -2565,131 +2727,57 @@
       });
     }
 
-    const FINGER_SEGMENTS = [
-      [1, 2, 0.38], [2, 3, 0.34], [3, 4, 0.29],
-      [5, 6, 0.30], [6, 7, 0.26], [7, 8, 0.23],
-      [9, 10, 0.31], [10, 11, 0.27], [11, 12, 0.23],
-      [13, 14, 0.29], [14, 15, 0.25], [15, 16, 0.22],
-      [17, 18, 0.26], [18, 19, 0.23], [19, 20, 0.20]
-    ];
-    const FINGERTIP_IDS = [4, 8, 12, 16, 20];
-
-    function traceSingleHandSilhouette(ctx, landmarks, vw, vh, cw, ch, mirror) {
-      const pts = landmarks.map((lm) => mapLandmarkToEyePx(lm, vw, vh, cw, ch, mirror));
-      const palmPx = Math.max(12, Math.hypot(pts[5].x - pts[17].x, pts[5].y - pts[17].y));
-
-      ctx.beginPath();
-      ctx.moveTo(pts[0].x, pts[0].y);
-      ctx.lineTo(pts[1].x, pts[1].y);
-      ctx.lineTo(pts[2].x, pts[2].y);
-      ctx.lineTo(pts[5].x, pts[5].y);
-      ctx.lineTo(pts[9].x, pts[9].y);
-      ctx.lineTo(pts[13].x, pts[13].y);
-      ctx.lineTo(pts[17].x, pts[17].y);
-      ctx.closePath();
-      ctx.fill();
-      ctx.lineWidth = palmPx * 0.34;
-      ctx.stroke();
-
-      const thenarX = pts[1].x * 0.42 + pts[2].x * 0.38 + pts[5].x * 0.20;
-      const thenarY = pts[1].y * 0.42 + pts[2].y * 0.38 + pts[5].y * 0.20;
-      ctx.beginPath();
-      ctx.arc(thenarX, thenarY, palmPx * 0.32, 0, Math.PI * 2);
-      ctx.fill();
-
-      const hypoX = pts[0].x * 0.45 + pts[17].x * 0.55;
-      const hypoY = pts[0].y * 0.45 + pts[17].y * 0.55;
-      ctx.beginPath();
-      ctx.arc(hypoX, hypoY, palmPx * 0.24, 0, Math.PI * 2);
-      ctx.fill();
-
-      for (let i = 0; i < FINGER_SEGMENTS.length; i++) {
-        const [a, b, wRatio] = FINGER_SEGMENTS[i];
-        ctx.lineWidth = Math.max(6, palmPx * wRatio);
-        ctx.beginPath();
-        ctx.moveTo(pts[a].x, pts[a].y);
-        ctx.lineTo(pts[b].x, pts[b].y);
-        ctx.stroke();
-      }
-      const tipR = Math.max(4, palmPx * 0.135);
-      for (let i = 0; i < FINGERTIP_IDS.length; i++) {
-        const tp = pts[FINGERTIP_IDS[i]];
-        ctx.beginPath();
-        ctx.arc(tp.x, tp.y, tipR, 0, Math.PI * 2);
-        ctx.fill();
-      }
-    }
-
-    function renderHandOcclusionCutout(handsList, vw, vh, cw, ch, mirror) {
-      const ctx = handCutoutCtx;
-      ctx.clearRect(0, 0, cw, ch);
-      if (!handsList || handsList.length === 0 || videoLeft.readyState < 2) return false;
-
-      ctx.save();
-      ctx.globalCompositeOperation = "source-over";
-      ctx.fillStyle = "#ffffff";
-      ctx.strokeStyle = "#ffffff";
-      ctx.lineCap = "round";
-      ctx.lineJoin = "round";
-
-      for (let h = 0; h < handsList.length; h++) {
-        traceSingleHandSilhouette(ctx, handsList[h], vw, vh, cw, ch, mirror);
-      }
-
-      ctx.globalCompositeOperation = "source-in";
-      const m = getCoverMetrics(vw, vh, cw, ch);
-      if (mirror) {
-        ctx.translate(cw, 0);
-        ctx.scale(-1, 1);
-      }
-      ctx.drawImage(videoLeft, m.offsetX, m.offsetY, m.renderW, m.renderH);
-      ctx.restore();
-      return true;
-    }
-
+    // ==================== LIGHTWEIGHT SKELETON OVERLAY (NO TRANSPARENT HAND MASK) ====================
     let _hadOverlayLastFrame = false;
 
     function drawHandOverlay(handsList) {
       const hasHands = handsList && handsList.length > 0;
       if (!hasHands && !_hadOverlayLastFrame) return;
       _hadOverlayLastFrame = hasHands;
+      if (!state.showSkeleton) return;
 
       const isSbs = state.mode === "sbs";
       const vw = videoLeft.videoWidth || 640;
       const vh = videoLeft.videoHeight || 480;
-
-      if (state.showSkeleton) {
-        const skelCanvases = isSbs ? [handCanvasLeft, handCanvasRight] : [handCanvasLeft];
-        for (let i = 0; i < skelCanvases.length; i++) {
-          const c = skelCanvases[i];
-          const ctx = c.getContext("2d");
-          ctx.clearRect(0, 0, c.width, c.height);
-          if (hasHands) {
-            for (let h = 0; h < handsList.length; h++) {
-              drawSkeletonOnContext(ctx, handsList[h], vw, vh, c.width, c.height, state.mirror);
-            }
+      const skelCanvases = isSbs ? [handCanvasLeft, handCanvasRight] : [handCanvasLeft];
+      for (let i = 0; i < skelCanvases.length; i++) {
+        const c = skelCanvases[i];
+        const ctx = c.getContext("2d");
+        ctx.clearRect(0, 0, c.width, c.height);
+        if (hasHands) {
+          for (let h = 0; h < handsList.length; h++) {
+            drawSkeletonOnContext(ctx, handsList[h], vw, vh, c.width, c.height, state.mirror);
           }
         }
       }
+    }
 
-      if (state.handOcclusion) {
-        const occW = handCutoutCanvas.width || 160;
-        const occH = handCutoutCanvas.height || 120;
-        const hasCutout = hasHands
-          ? renderHandOcclusionCutout(handsList, vw, vh, occW, occH, state.mirror)
-          : false;
-
-        const occCanvases = isSbs ? [handOccLeft, handOccRight] : [handOccLeft];
-        for (let i = 0; i < occCanvases.length; i++) {
-          const c = occCanvases[i];
-          const ctx = c.getContext("2d");
-          ctx.clearRect(0, 0, c.width, c.height);
-          if (hasCutout) {
-            ctx.imageSmoothingEnabled = true;
-            ctx.drawImage(handCutoutCanvas, 0, 0, c.width, c.height);
-          }
-        }
+    // ==================== SMART HAND INTENT DETECTOR (ENGAGED vs STANDBY) ====================
+    function evaluateHandIntent(lm, vw, vh) {
+      if (state.draggingWin || state.draggingAnchorId || state.handMenu.open) {
+        state.handIntentActive = true;
+        return true;
       }
+      const aspect = vh / vw;
+      const palmCx = (lm[0].x + lm[5].x + lm[9].x + lm[13].x + lm[17].x) * 0.2;
+      const palmCy = (lm[0].y + lm[5].y + lm[9].y + lm[13].y + lm[17].y) * 0.2;
+      const palmW = Math.hypot(lm[5].x - lm[17].x, (lm[5].y - lm[17].y) * aspect);
+
+      const moveSpeed = Math.hypot(palmCx - state.handPrevPalmX, palmCy - state.handPrevPalmY);
+      state.handPrevPalmX = palmCx;
+      state.handPrevPalmY = palmCy;
+
+      const inZone = palmCx > 0.06 && palmCx < 0.94 && palmCy > 0.06 && palmCy < 0.87;
+      const closeEnough = palmW >= 0.044;
+      const steady = moveSpeed < 0.14;
+
+      if (inZone && closeEnough && steady) {
+        state.handIntentFrames = Math.min(6, state.handIntentFrames + 1);
+      } else {
+        state.handIntentFrames = Math.max(0, state.handIntentFrames - 2);
+      }
+      state.handIntentActive = state.handIntentFrames >= 2;
+      return state.handIntentActive;
     }
 
     // ==================== CLASSIC RESPONSIVE + DUAL-HAND PINCH ENGINE (v5.3) ====================
@@ -2783,7 +2871,7 @@
 
     // ==================== HAND-ANCHORED RADIAL APP MENU (v5.3) ====================
     const HAND_MENU_APPS = [
-      { finger: 0, fingerName: "PULGAR",  short: "01", label: "RELOJ",   win: "clock"  },
+      { finger: 0, fingerName: "PULGAR",  short: "01", label: "CENTRO",  win: "__recenter__" },
       { finger: 1, fingerName: "ÍNDICE",  short: "02", label: "AUDIO",   win: "audio"  },
       { finger: 2, fingerName: "MEDIO",   short: "03", label: "NOTAS",   win: "notes"  },
       { finger: 3, fingerName: "ANULAR",  short: "04", label: "PIZARRA", win: "draw"   },
@@ -2984,7 +3072,13 @@
               hm.dwellProgress = Math.min(1, (now - hm.dwellStartMs) / FINGER_DWELL_MS);
               if (hm.dwellProgress >= 1) {
                 const app = HAND_MENU_APPS[hm.activeFinger];
-                if (app && state.windows[app.win]) {
+                if (app && app.win === "__recenter__") {
+                  triggerAction("recenter", "", "");
+                  hm.lastTriggerLabel = "01 CENTRO 360°";
+                  hm.lastTriggerUntil = now + 1100;
+                  setHudText("✓ 01 CENTRO 360°");
+                  playRadialBeep(780, 0.09);
+                } else if (app && state.windows[app.win]) {
                   const winCfg = state.windows[app.win];
                   winCfg.visible = !winCfg.visible;
                   if (winCfg.visible) {
@@ -3176,7 +3270,7 @@
         `FPS:${state.fps} | MP:${perfCache.mpMs.toFixed(0)}ms | Pinch:${state.pinchMode}\n` +
         `Hands:${state.handsCount} (${Math.round(state.handConfidence * 100)}%) Jit:${state.wristJitter.toFixed(0)}px ${state.pinchRejectedReason}\n` +
         `Pinch3D: R=${state.pinchRatio3D.toFixed(2)} (${Math.round(state.pinchMm)}mm) ${state.isPinching ? "ON" : "OFF"}\n` +
-        `360° Yaw:${state.gyro.relYaw.toFixed(0)}° Pitch:${state.gyro.relPitch.toFixed(0)}° | Vid:${videoLeft.videoWidth}x${videoLeft.videoHeight}\n` +
+        `360° Y:${state.gyro.relYaw.toFixed(0)}° P:${state.gyro.relPitch.toFixed(0)}° R:${state.gyro.relRoll.toFixed(0)}° ${state.gyro.usingAbsolute ? "ABS" : "REL"} | ${state.handIntentActive ? "ENGAGED" : "STANDBY"}\n` +
         `Radial:${state.handMenu.open ? "OPEN" : "IDLE"} Dedo:${state.handMenu.activeFinger >= 0 ? HAND_MENU_APPS[state.handMenu.activeFinger].fingerName : "--"} ${Math.round(state.handMenu.dwellProgress * 100)}%`;
       debugBoxLeft.textContent = txt;
       if (state.mode === "sbs") debugBoxRight.textContent = txt;
@@ -3193,6 +3287,7 @@
         frameCount = 0;
         lastFpsTime = now;
         for (let i = 0; i < perfCache.fpsEls.length; i++) perfCache.fpsEls[i].textContent = state.fps;
+        if (perfCache.fpsHudEls) for (let i = 0; i < perfCache.fpsHudEls.length; i++) perfCache.fpsHudEls[i].textContent = `${state.fps} FPS`;
         const t = new Date().toLocaleTimeString("es-MX", { hour: "2-digit", minute: "2-digit" });
         for (let i = 0; i < perfCache.clockEls.length; i++) perfCache.clockEls[i].textContent = t;
       }
@@ -3290,9 +3385,10 @@
               state.smoothPxY += (targetPxY - state.smoothPxY) * alpha;
             }
 
+            const intentOk = evaluateHandIntent(lm, vw, vh);
             if (!state.isPinching) {
               state.pinchReleaseFrames = 0;
-              if (pinch.wantsPinch) {
+              if (intentOk && pinch.wantsPinch) {
                 state.pinchHoldFrames++;
                 if (state.pinchHoldFrames >= pinch.prof.startFrames) {
                   state.isPinching = true;
@@ -3318,7 +3414,7 @@
               setHudText(
                 state.isRecording
                   ? (state.isPinching ? "● REC · Pinch" : `● REC · ${numDet}M OK`)
-                  : (state.isPinching ? "● Pinch activo" : `✋ ${numDet}M · ${Math.round(state.gyro.relYaw)}°`)
+                  : (state.isPinching ? "● PINCH" : (intentOk ? `● ACTIVO · ${numDet}M` : "○ STANDBY"))
               );
             }
             drawHandOverlay(smoothedHands);
@@ -3330,7 +3426,7 @@
               if (fg1.isFist && !fg0.isFist) menuHandIdx = 1;
               else if (fg0.isFist) menuHandIdx = 0;
             }
-            updateHandRadialMenu(smoothedHands[menuHandIdx], worldHands[menuHandIdx], vw, vh, cw, ch, now);
+            updateHandRadialMenu((intentOk || state.handMenu.open) ? smoothedHands[menuHandIdx] : null, worldHands[menuHandIdx], vw, vh, cw, ch, now);
           } else {
             state.handMissFrames++;
             if (state.handMissFrames > 3) {
@@ -3343,6 +3439,8 @@
               updateHandRadialMenu(null, null, vw, vh, cw, ch, now);
               state.smoothLandmarks = null;
               state.handDetected = false;
+              state.handIntentActive = false;
+              state.handIntentFrames = 0;
               state.handConfidence = 0;
               state.isPinching = false;
               state.pinchHoldFrames = 0;
