@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#000000" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <title>VISION-XR // PUBLIC ACCESS TERMINAL v5.0</title>
+  <title>VISION-XR // PUBLIC ACCESS TERMINAL v5.1 TURBO</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=JetBrains+Mono:wght@400;600;700&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet" />
@@ -361,12 +361,11 @@
     .xr-window {
       position: absolute;
       width: 242px;
-      background:
-        repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(200, 255, 0, 0.035) 2px, rgba(200, 255, 0, 0.035) 4px),
-        var(--panel);
+      background: var(--panel);
       border: 1.5px solid var(--volt);
       color: var(--ink);
       overflow: visible;
+      contain: layout style;
       will-change: transform;
       transform-origin: center center;
     }
@@ -687,6 +686,8 @@
 
     .xr-cursor {
       position: absolute;
+      left: 0;
+      top: 0;
       width: 22px;
       height: 22px;
       margin-left: -11px;
@@ -755,7 +756,7 @@
       <div class="term-body">
         <div class="term-init-row">
           <div class="term-init-title">INIT // XR</div>
-          <div class="term-unit-tag">RUN / V5.0</div>
+          <div class="term-unit-tag">RUN / V5.1</div>
         </div>
         <div class="core-review">
           <span>OPTICS_VR <strong>OK</strong></span>
@@ -786,6 +787,14 @@
             <span>1 sola vista · ideal sin visor</span>
           </button>
         </div>
+      </div>
+
+      <div class="field">
+        <label for="res-select">Rendimiento / Resolución de cámara</label>
+        <select id="res-select">
+          <option value="480">480p TURBO (recomendado · 30-60 FPS estables)</option>
+          <option value="720">720p HD (más nitidez · más carga GPU)</option>
+        </select>
       </div>
 
       <div class="field">
@@ -1041,6 +1050,60 @@
     const chkDebug = document.getElementById("chk-debug");
     const geminiKeyInput = document.getElementById("gemini-key-input");
     const pinchModeSelect = document.getElementById("pinch-mode-select");
+    const resSelect = document.getElementById("res-select");
+
+    const perfCache = {
+      eyeW: 360,
+      eyeH: 360,
+      eyeRect: null,
+      worldElsLeft: [],
+      worldElsRight: [],
+      fpsEls: [],
+      clockEls: [],
+      lastHudText: "",
+      lastRadarTime: 0,
+      lastRadarYaw: 9999,
+      lastDebugTime: 0,
+      lastHitPxX: -999,
+      lastHitPxY: -999,
+      lastHoverEls: [],
+      mpMs: 0,
+      mpSkipCounter: 0
+    };
+
+    function refreshPerfLayoutCache() {
+      perfCache.eyeW = eyeLeft.clientWidth || 360;
+      perfCache.eyeH = eyeLeft.clientHeight || 360;
+      perfCache.eyeRect = eyeLeft.getBoundingClientRect();
+      [handCanvasLeft, handCanvasRight].forEach((c) => {
+        const w = c.clientWidth || perfCache.eyeW;
+        const h = c.clientHeight || perfCache.eyeH;
+        if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
+      });
+      const occW = Math.max(160, Math.round(perfCache.eyeW * 0.5));
+      const occH = Math.max(120, Math.round(perfCache.eyeH * 0.5));
+      [handOccLeft, handOccRight, handCutoutCanvas].forEach((c) => {
+        if (c.width !== occW || c.height !== occH) { c.width = occW; c.height = occH; }
+      });
+    }
+
+    function refreshWorldDomCache() {
+      perfCache.worldElsLeft = Array.from(stageLeft.querySelectorAll("[data-world-yaw]"));
+      perfCache.worldElsRight = Array.from(stageRight.querySelectorAll("[data-world-yaw]"));
+      perfCache.fpsEls = Array.from(document.querySelectorAll("[data-fps]"));
+      perfCache.clockEls = Array.from(document.querySelectorAll("[data-clock-time]"));
+      perfCache.lastHoverEls = [];
+      perfCache.lastRadarYaw = 9999;
+      [...perfCache.worldElsLeft, ...perfCache.worldElsRight].forEach((el) => {
+        el._lastX = null;
+        el._lastY = null;
+        el._lastVis = null;
+      });
+    }
+
+    window.addEventListener("resize", () => {
+      if (state.running) refreshPerfLayoutCache();
+    });
     if (geminiKeyInput) geminiKeyInput.value = state.gemini.apiKey;
     if (pinchModeSelect) pinchModeSelect.value = state.pinchMode;
     const btnStart = document.getElementById("btn-start");
@@ -1136,6 +1199,7 @@
         eyeLeft.style.transform = "none";
         eyeRight.style.transform = "none";
       }
+      if (typeof refreshPerfLayoutCache === "function") refreshPerfLayoutCache();
     }
 
     function getCoverMetrics(vw, vh, cw, ch) {
@@ -1882,7 +1946,14 @@
       dockLeft.innerHTML = dockHtml;
       dockRight.innerHTML = dockHtml;
       redrawAirCanvas();
-      projectWorldElements();
+      refreshWorldDomCache();
+      refreshPerfLayoutCache();
+      if (state.mode === "mono") {
+        try { videoRight.pause(); } catch (_) {}
+      } else if (state.running && videoRight.paused) {
+        videoRight.play().catch(() => {});
+      }
+      projectWorldElements(true);
       ["left", "right"].forEach((s) => {
         const box = document.getElementById(`gemini-chat-${s}`);
         if (box) box.scrollTop = box.scrollHeight;
@@ -1912,8 +1983,10 @@
     }
 
     function setHudText(text) {
+      if (perfCache.lastHudText === text) return;
+      perfCache.lastHudText = text;
       hudPillLeft.textContent = text;
-      hudPillRight.textContent = text;
+      if (state.mode === "sbs") hudPillRight.textContent = text;
     }
 
     function triggerAction(action, val, id) {
@@ -1977,11 +2050,19 @@
           break;
         case "toggle-occ":
           state.handOcclusion = !state.handOcclusion;
+          if (!state.handOcclusion) {
+            handOccLeft.getContext("2d").clearRect(0, 0, handOccLeft.width, handOccLeft.height);
+            handOccRight.getContext("2d").clearRect(0, 0, handOccRight.width, handOccRight.height);
+          }
           setHudText(state.handOcclusion ? "✋ Máscara realista ON" : "✋ Máscara OFF");
           renderStages();
           break;
         case "toggle-skel":
           state.showSkeleton = !state.showSkeleton;
+          if (!state.showSkeleton) {
+            handCanvasLeft.getContext("2d").clearRect(0, 0, handCanvasLeft.width, handCanvasLeft.height);
+            handCanvasRight.getContext("2d").clearRect(0, 0, handCanvasRight.width, handCanvasRight.height);
+          }
           renderStages();
           break;
         case "toggle-debug":
@@ -2120,87 +2201,121 @@
 
     const FOV_PX_PER_DEG = 6.2;
 
-    function projectWorldElements() {
-      const eyes = state.mode === "sbs"
-        ? [{ stage: stageLeft, eye: eyeLeft, stereoSign: 1 }, { stage: stageRight, eye: eyeRight, stereoSign: -1 }]
-        : [{ stage: stageLeft, eye: eyeLeft, stereoSign: 0 }];
+    function projectWorldElements(force = false) {
+      const cw = perfCache.eyeW || 360;
+      const ch = perfCache.eyeH || 360;
+      const cx = cw * 0.5;
+      const cy = ch * 0.5;
+      const isSbs = state.mode === "sbs";
+      const uiScale = isSbs ? 0.72 : 1.0;
+      const depthPx = state.optics.uiDepthPx;
+      const relYaw = state.gyro.relYaw;
+      const relPitch = state.gyro.relPitch;
 
-      const uiScale = state.mode === "sbs" ? 0.72 : 1.0;
+      const eyeSets = isSbs
+        ? [{ els: perfCache.worldElsLeft, stereoSign: 1 }, { els: perfCache.worldElsRight, stereoSign: -1 }]
+        : [{ els: perfCache.worldElsLeft, stereoSign: 0 }];
 
-      eyes.forEach(({ stage, eye, stereoSign }) => {
-        const cw = eye.clientWidth || 360;
-        const ch = eye.clientHeight || 360;
-        const cx = cw / 2;
-        const cy = ch / 2;
-        const depthOffset = stereoSign * state.optics.uiDepthPx;
-
-        stage.querySelectorAll("[data-world-yaw]").forEach((el) => {
+      for (let s = 0; s < eyeSets.length; s++) {
+        const els = eyeSets[s].els;
+        const depthOffset = eyeSets[s].stereoSign * depthPx;
+        for (let i = 0; i < els.length; i++) {
+          const el = els[i];
           const wYaw = Number(el.dataset.worldYaw || 0);
           const wPitch = Number(el.dataset.worldPitch || 0);
+          const dYaw = shortestAngleDelta(wYaw, relYaw);
+          const dPitch = wPitch - relPitch;
+          const visible = Math.abs(dYaw) <= 78 && Math.abs(dPitch) <= 65;
 
-          const dYaw = shortestAngleDelta(wYaw, state.gyro.relYaw);
-          const dPitch = wPitch - state.gyro.relPitch;
-
-          if (Math.abs(dYaw) > 78 || Math.abs(dPitch) > 65) {
-            el.style.opacity = "0";
-            el.style.pointerEvents = "none";
-            return;
+          if (!visible) {
+            if (el._lastVis !== false || force) {
+              el.style.opacity = "0";
+              el.style.pointerEvents = "none";
+              el._lastVis = false;
+            }
+            continue;
           }
 
-          el.style.opacity = "1";
-          el.style.pointerEvents = "auto";
-          const screenX = cx + dYaw * FOV_PX_PER_DEG + depthOffset;
-          const screenY = cy - dPitch * FOV_PX_PER_DEG;
-          el.style.left = "0px";
-          el.style.top = "0px";
-          el.style.transform = `translate3d(${screenX}px, ${screenY}px, 0) translate(-50%, -50%) scale(${uiScale})`;
-        });
-      });
+          if (el._lastVis !== true || force) {
+            el.style.opacity = "1";
+            el.style.pointerEvents = "auto";
+            el._lastVis = true;
+          }
 
-      const dots = [];
-      Object.entries(state.windows).forEach(([, cfg]) => {
-        if (!cfg.visible) return;
-        const d = shortestAngleDelta(cfg.worldYaw, state.gyro.relYaw);
-        const pct = 50 + (d / 180) * 48;
-        dots.push(`<span class="radar-dot" style="left:${pct.toFixed(1)}%"></span>`);
-      });
-      state.anchors.forEach((a) => {
-        const d = shortestAngleDelta(a.worldYaw, state.gyro.relYaw);
-        const pct = 50 + (d / 180) * 48;
-        dots.push(`<span class="radar-dot pin" style="left:${pct.toFixed(1)}%"></span>`);
-      });
-      const radarHtml = `<span class="radar-center"></span>${dots.join("")}`;
-      radarLeft.innerHTML = radarHtml;
-      radarRight.innerHTML = radarHtml;
+          const screenX = Math.round((cx + dYaw * FOV_PX_PER_DEG + depthOffset) * 2) * 0.5;
+          const screenY = Math.round((cy - dPitch * FOV_PX_PER_DEG) * 2) * 0.5;
+          if (force || el._lastX !== screenX || el._lastY !== screenY) {
+            el._lastX = screenX;
+            el._lastY = screenY;
+            el.style.transform = `translate3d(${screenX}px, ${screenY}px, 0) translate(-50%, -50%) scale(${uiScale})`;
+          }
+        }
+      }
+
+      const now = performance.now();
+      if (force || (now - perfCache.lastRadarTime > 100 && Math.abs(relYaw - perfCache.lastRadarYaw) > 0.6)) {
+        perfCache.lastRadarTime = now;
+        perfCache.lastRadarYaw = relYaw;
+        const dots = [];
+        for (const key in state.windows) {
+          const cfg = state.windows[key];
+          if (!cfg.visible) continue;
+          const d = shortestAngleDelta(cfg.worldYaw, relYaw);
+          dots.push(`<span class="radar-dot" style="left:${(50 + (d / 180) * 48).toFixed(1)}%"></span>`);
+        }
+        for (let i = 0; i < state.anchors.length; i++) {
+          const d = shortestAngleDelta(state.anchors[i].worldYaw, relYaw);
+          dots.push(`<span class="radar-dot pin" style="left:${(50 + (d / 180) * 48).toFixed(1)}%"></span>`);
+        }
+        const radarHtml = `<span class="radar-center"></span>${dots.join("")}`;
+        radarLeft.innerHTML = radarHtml;
+        if (isSbs) radarRight.innerHTML = radarHtml;
+      }
     }
 
     let wasPinching = false;
 
     function clearHoverHighlights() {
-      document.querySelectorAll(".xr-hover").forEach((el) => el.classList.remove("xr-hover"));
+      if (!perfCache.lastHoverEls.length) return;
+      for (let i = 0; i < perfCache.lastHoverEls.length; i++) {
+        perfCache.lastHoverEls[i].classList.remove("xr-hover");
+      }
+      perfCache.lastHoverEls = [];
+    }
+
+    function setHoverEls(els) {
+      clearHoverHighlights();
+      for (let i = 0; i < els.length; i++) {
+        els[i].classList.add("xr-hover");
+        perfCache.lastHoverEls.push(els[i]);
+      }
     }
 
     function highlightMatchingButtons(act, val, id) {
+      const matched = [];
       document.querySelectorAll(`[data-action="${act}"]`).forEach((b) => {
-        if ((b.dataset.val || "") === val && (b.dataset.id || "") === id) {
-          b.classList.add("xr-hover");
-        }
+        if ((b.dataset.val || "") === val && (b.dataset.id || "") === id) matched.push(b);
       });
+      setHoverEls(matched);
     }
 
     function processPointerInteraction() {
-      const eyeRect = eyeLeft.getBoundingClientRect();
-      const scaleRatioX = eyeRect.width / (eyeLeft.clientWidth || 1);
-      const scaleRatioY = eyeRect.height / (eyeLeft.clientHeight || 1);
+      const eyeRect = perfCache.eyeRect || eyeLeft.getBoundingClientRect();
+      const scaleRatioX = eyeRect.width / (perfCache.eyeW || 1);
+      const scaleRatioY = eyeRect.height / (perfCache.eyeH || 1);
       const px = eyeRect.left + state.smoothPxX * scaleRatioX;
       const py = eyeRect.top + state.smoothPxY * scaleRatioY;
 
-      [cursorLeft, cursorRight].forEach((c) => {
-        c.style.left = `${state.smoothPxX}px`;
-        c.style.top = `${state.smoothPxY}px`;
-        c.classList.toggle("visible", state.handDetected);
-        c.classList.toggle("pinching", state.isPinching);
-      });
+      const cX = Math.round(state.smoothPxX);
+      const cY = Math.round(state.smoothPxY);
+      cursorLeft.style.transform = `translate3d(${cX}px, ${cY}px, 0)`;
+      cursorLeft.classList.toggle("visible", state.handDetected);
+      cursorLeft.classList.toggle("pinching", state.isPinching);
+      if (state.mode === "sbs") {
+        cursorRight.style.transform = `translate3d(${cX}px, ${cY}px, 0)`;
+        cursorRight.classList.toggle("visible", state.handDetected);
+        cursorRight.classList.toggle("pinching", state.isPinching);
+      }
 
       if (!state.handDetected) {
         if (state.draggingWin || state.draggingAnchorId) {
@@ -2255,6 +2370,12 @@
         return;
       }
 
+      const moved = Math.abs(px - perfCache.lastHitPxX) > 2.5 || Math.abs(py - perfCache.lastHitPxY) > 2.5;
+      if (!moved && state.isPinching === wasPinching && !state.draw.currentStroke) {
+        return;
+      }
+      perfCache.lastHitPxX = px;
+      perfCache.lastHitPxY = py;
       const el = document.elementFromPoint(px, py);
       clearHoverHighlights();
 
@@ -2282,7 +2403,7 @@
       const dragBar = el && el.closest("[data-drag]");
       if (dragBar) {
         const winKey = dragBar.dataset.drag;
-        document.querySelectorAll(`[data-drag="${winKey}"]`).forEach((b) => b.classList.add("xr-hover"));
+        setHoverEls(document.querySelectorAll(`[data-drag="${winKey}"]`));
         if (state.isPinching && !wasPinching) {
           state.draggingWin = winKey;
           state.dragStartYaw = state.windows[winKey].worldYaw;
@@ -2299,7 +2420,7 @@
       const dragAnchorBar = el && el.closest("[data-drag-anchor]");
       if (dragAnchorBar) {
         const ancId = dragAnchorBar.dataset.dragAnchor;
-        document.querySelectorAll(`[data-drag-anchor="${ancId}"]`).forEach((b) => b.classList.add("xr-hover"));
+        setHoverEls(document.querySelectorAll(`[data-drag-anchor="${ancId}"]`));
         if (state.isPinching && !wasPinching) {
           const anc = state.anchors.find((a) => String(a.id) === String(ancId));
           if (anc) {
@@ -2379,16 +2500,12 @@
     ];
 
     function renderHandOcclusionCutout(landmarks, vw, vh, cw, ch, mirror) {
-      if (handCutoutCanvas.width !== cw || handCutoutCanvas.height !== ch) {
-        handCutoutCanvas.width = cw;
-        handCutoutCanvas.height = ch;
-      }
       const ctx = handCutoutCtx;
       ctx.clearRect(0, 0, cw, ch);
       if (!landmarks || videoLeft.readyState < 2) return false;
 
       const pts = landmarks.map((lm) => mapLandmarkToEyePx(lm, vw, vh, cw, ch, mirror));
-      const palmPx = Math.max(24, Math.hypot(pts[5].x - pts[17].x, pts[5].y - pts[17].y));
+      const palmPx = Math.max(12, Math.hypot(pts[5].x - pts[17].x, pts[5].y - pts[17].y));
 
       ctx.save();
       ctx.globalCompositeOperation = "source-over";
@@ -2396,8 +2513,6 @@
       ctx.strokeStyle = "#ffffff";
       ctx.lineCap = "round";
       ctx.lineJoin = "round";
-      ctx.shadowColor = "#ffffff";
-      ctx.shadowBlur = Math.max(6, palmPx * 0.15);
 
       ctx.beginPath();
       ctx.moveTo(pts[0].x, pts[0].y);
@@ -2409,12 +2524,12 @@
       ctx.lineTo(pts[17].x, pts[17].y);
       ctx.closePath();
       ctx.fill();
-      ctx.lineWidth = palmPx * 0.24;
+      ctx.lineWidth = palmPx * 0.28;
       ctx.stroke();
 
       const armDx = pts[0].x - pts[9].x;
       const armDy = pts[0].y - pts[9].y;
-      ctx.lineWidth = palmPx * 0.64;
+      ctx.lineWidth = palmPx * 0.68;
       ctx.beginPath();
       ctx.moveTo(pts[0].x, pts[0].y);
       ctx.lineTo(pts[0].x + armDx * 0.85, pts[0].y + armDy * 0.85);
@@ -2422,14 +2537,13 @@
 
       for (let i = 0; i < FINGER_SEGMENTS.length; i++) {
         const [a, b, wRatio] = FINGER_SEGMENTS[i];
-        ctx.lineWidth = Math.max(8, palmPx * wRatio);
+        ctx.lineWidth = Math.max(5, palmPx * (wRatio + 0.03));
         ctx.beginPath();
         ctx.moveTo(pts[a].x, pts[a].y);
         ctx.lineTo(pts[b].x, pts[b].y);
         ctx.stroke();
       }
 
-      ctx.shadowBlur = 0;
       ctx.globalCompositeOperation = "source-in";
       const m = getCoverMetrics(vw, vh, cw, ch);
       if (mirror) {
@@ -2442,44 +2556,40 @@
     }
 
     function drawHandOverlay(landmarks) {
-      const skelCanvases = state.mode === "sbs" ? [handCanvasLeft, handCanvasRight] : [handCanvasLeft];
-      const occCanvases = state.mode === "sbs" ? [handOccLeft, handOccRight] : [handOccLeft];
-      const vw = videoLeft.videoWidth || 1280;
-      const vh = videoLeft.videoHeight || 720;
+      const isSbs = state.mode === "sbs";
+      const vw = videoLeft.videoWidth || 640;
+      const vh = videoLeft.videoHeight || 480;
 
-      skelCanvases.forEach((c) => {
-        const cw = c.clientWidth || 320;
-        const ch = c.clientHeight || 240;
-        if (c.width !== cw || c.height !== ch) { c.width = cw; c.height = ch; }
-        const ctx = c.getContext("2d");
-        ctx.clearRect(0, 0, cw, ch);
-        if (!landmarks || !state.showSkeleton) return;
-        drawSkeletonOnContext(ctx, landmarks, vw, vh, cw, ch, state.mirror);
-      });
+      if (state.showSkeleton) {
+        const skelCanvases = isSbs ? [handCanvasLeft, handCanvasRight] : [handCanvasLeft];
+        for (let i = 0; i < skelCanvases.length; i++) {
+          const c = skelCanvases[i];
+          const ctx = c.getContext("2d");
+          ctx.clearRect(0, 0, c.width, c.height);
+          if (landmarks) drawSkeletonOnContext(ctx, landmarks, vw, vh, c.width, c.height, state.mirror);
+        }
+      }
 
-      const baseW = handOccLeft.clientWidth || 320;
-      const baseH = handOccLeft.clientHeight || 240;
-      const hasCutout = state.handOcclusion && landmarks
-        ? renderHandOcclusionCutout(landmarks, vw, vh, baseW, baseH, state.mirror)
-        : false;
+      if (state.handOcclusion) {
+        const occW = handCutoutCanvas.width || 180;
+        const occH = handCutoutCanvas.height || 140;
+        const hasCutout = landmarks
+          ? renderHandOcclusionCutout(landmarks, vw, vh, occW, occH, state.mirror)
+          : false;
 
-      occCanvases.forEach((c) => {
-        const cw = c.clientWidth || 320;
-        const ch = c.clientHeight || 240;
-        if (c.width !== cw || c.height !== ch) { c.width = cw; c.height = ch; }
-        const ctx = c.getContext("2d");
-        ctx.clearRect(0, 0, cw, ch);
-        if (!hasCutout) return;
-        ctx.save();
-        ctx.shadowColor = "rgba(0, 0, 0, 0.36)";
-        ctx.shadowBlur = 14;
-        ctx.shadowOffsetY = 5;
-        ctx.drawImage(handCutoutCanvas, 0, 0, cw, ch);
-        ctx.restore();
-      });
+        const occCanvases = isSbs ? [handOccLeft, handOccRight] : [handOccLeft];
+        for (let i = 0; i < occCanvases.length; i++) {
+          const c = occCanvases[i];
+          const ctx = c.getContext("2d");
+          ctx.clearRect(0, 0, c.width, c.height);
+          if (hasCutout) {
+            ctx.imageSmoothingEnabled = true;
+            ctx.drawImage(handCutoutCanvas, 0, 0, c.width, c.height);
+          }
+        }
+      }
     }
 
-    // ==================== WRIST-STABLE 3D PINCH ENGINE (v4.0) ====================
     const PINCH_PROFILES = {
       strict:   { ratioStart: 0.30, ratioEnd: 0.44, maxMeters: 0.029, startFrames: 4, endFrames: 2, minConf: 0.72 },
       balanced: { ratioStart: 0.36, ratioEnd: 0.49, maxMeters: 0.034, startFrames: 3, endFrames: 2, minConf: 0.65 },
@@ -2583,13 +2693,16 @@
 
     function updateDebugOverlay() {
       if (!state.showDebug) return;
+      const now = performance.now();
+      if (now - perfCache.lastDebugTime < 160) return;
+      perfCache.lastDebugTime = now;
       const txt =
-        `FPS:${state.fps} | PinchMode:${state.pinchMode} | WristJit:${state.wristJitter.toFixed(0)}px\n` +
-        `Hand:${state.handDetected ? "OK" : "--"} Conf:${Math.round(state.handConfidence * 100)}% ${state.pinchRejectedReason}\n` +
+        `FPS:${state.fps} | MP:${perfCache.mpMs.toFixed(0)}ms | Pinch:${state.pinchMode}\n` +
+        `Hand:${state.handDetected ? "OK" : "--"} ${Math.round(state.handConfidence * 100)}% Jit:${state.wristJitter.toFixed(0)}px ${state.pinchRejectedReason}\n` +
         `Pinch3D: R=${state.pinchRatio3D.toFixed(2)} (${Math.round(state.pinchMm)}mm) ${state.isPinching ? "ON" : "OFF"}\n` +
-        `360° Yaw:${state.gyro.relYaw.toFixed(0)}° Pitch:${state.gyro.relPitch.toFixed(0)}° | Zoom:${Math.round(state.optics.lensScale * 100)}%`;
+        `360° Yaw:${state.gyro.relYaw.toFixed(0)}° Pitch:${state.gyro.relPitch.toFixed(0)}° | Vid:${videoLeft.videoWidth}x${videoLeft.videoHeight}`;
       debugBoxLeft.textContent = txt;
-      debugBoxRight.textContent = txt;
+      if (state.mode === "sbs") debugBoxRight.textContent = txt;
     }
 
     function xrLoop() {
@@ -2602,21 +2715,26 @@
         if (state.isRecording) state.diag.fpsSamples.push(state.fps);
         frameCount = 0;
         lastFpsTime = now;
-        document.querySelectorAll("[data-fps]").forEach((el) => (el.textContent = state.fps));
+        for (let i = 0; i < perfCache.fpsEls.length; i++) perfCache.fpsEls[i].textContent = state.fps;
         const t = new Date().toLocaleTimeString("es-MX", { hour: "2-digit", minute: "2-digit" });
-        document.querySelectorAll("[data-clock-time]").forEach((el) => (el.textContent = t));
+        for (let i = 0; i < perfCache.clockEls.length; i++) perfCache.clockEls[i].textContent = t;
       }
 
       updateRoomScan();
-      projectWorldElements();
+      projectWorldElements(false);
 
       if (handLandmarker && videoLeft.readyState >= 2 && videoLeft.currentTime !== lastVideoTime) {
         lastVideoTime = videoLeft.currentTime;
+        if (perfCache.mpMs > 26 && (++perfCache.mpSkipCounter % 2 === 1)) {
+          processPointerInteraction();
+        } else {
+        const tMp0 = performance.now();
         const result = handLandmarker.detectForVideo(videoLeft, now);
-        const vw = videoLeft.videoWidth || 1280;
-        const vh = videoLeft.videoHeight || 720;
-        const cw = eyeLeft.clientWidth || 320;
-        const ch = eyeLeft.clientHeight || 240;
+        perfCache.mpMs = perfCache.mpMs * 0.7 + (performance.now() - tMp0) * 0.3;
+        const vw = videoLeft.videoWidth || 640;
+        const vh = videoLeft.videoHeight || 480;
+        const cw = perfCache.eyeW || 320;
+        const ch = perfCache.eyeH || 240;
 
         if (result.landmarks && result.landmarks.length > 0) {
           state.handMissFrames = 0;
@@ -2709,6 +2827,7 @@
           }
         }
         processPointerInteraction();
+        }
       }
 
       updateDebugOverlay();
@@ -2761,7 +2880,10 @@
 
       try {
         const camVal = cameraSelect.value;
-        let videoConstraints = { width: { ideal: 1280 }, height: { ideal: 720 } };
+        const resMode = resSelect ? resSelect.value : "480";
+        let videoConstraints = resMode === "720"
+          ? { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30, max: 30 } }
+          : { width: { ideal: 640, max: 960 }, height: { ideal: 480, max: 540 }, frameRate: { ideal: 30, max: 30 } };
         if (camVal === "environment" || camVal === "user") {
           videoConstraints.facingMode = { ideal: camVal };
           state.mirror = camVal === "user";
